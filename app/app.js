@@ -1,4 +1,4 @@
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   {
     id: "beauty_skincare",
     name: "Beauty, Skincare & Personal Care",
@@ -119,17 +119,8 @@ const STAGES = {
   ]
 };
 
-const BRAIN_SNIPPETS = [
-  { title: "Company Registration & Incorporation", body: "Don't incorporate before validating demand. You can run a waitlist, pre-orders, or small-batch tests first. Once you have consistent sales, start lean (Sole Proprietorship / LLC, or Pvt Ltd only if raising VC) and register for GST/local tax." },
-  { title: "What NOT to do from Day 1", body: "Never rent an office, order high-MOQ custom boxes, hire an agency, or run Meta ads before 50–100 organic sales. Launch with 1–3 hero SKUs only." },
-  { title: "Negotiating Low MOQs", body: "Offer to pay 100% of raw material cost upfront and labor on dispatch. Position as a 200-unit test batch before a 1,000-unit reorder. Always test samples from 3+ suppliers." },
-  { title: "What to do while waiting for products", body: "Build a waitlist page, film 'build in public' videos, line up 50 nano-influencers, set up Shopify/WhatsApp flows, and interview 10 target customers." },
-  { title: "True CAC & RTO Math", body: "True CAC = Ad Spend per Order / (1 - RTO Rate). If CPP is 400 and RTO is 25%, True CAC is 533." },
-  { title: "Cutting COD & RTO Losses", body: "Send instant WhatsApp/IVR confirmation for COD orders; auto-cancel unconfirmed orders. Incentivize prepaid with free shipping or a small discount." },
-  { title: "First 100 Orders (Zero-Budget)", body: "Seed 50 nano-influencers (1k–15k followers) with free product, post founder-led 'build in public' Reels, and engage in niche communities." },
-  { title: "10-Slide D2C Pitch Deck", body: "1. Hook, 2. Problem, 3. Solution, 4. Market, 5. Traction, 6. Unit Economics (CM1/CM2), 7. GTM, 8. Competition, 9. Team, 10. Ask & Use of Funds." },
-  { title: "Co-founder & Hiring Rules", body: "Test co-founders with a 30-day sprint and 4-year vesting (1-year cliff). Hire freelancers for Ops & Video Editing before any full-time hire." }
-];
+const customCategories = JSON.parse(localStorage.getItem("d2c_custom_categories") || "[]");
+const CATEGORIES = [...DEFAULT_CATEGORIES, ...customCategories];
 
 let currentUser = JSON.parse(localStorage.getItem("d2c_current_user") || "null");
 const userKey = (suffix) => `${currentUser ? currentUser.email : "guest"}_${suffix}`;
@@ -137,19 +128,40 @@ const userKey = (suffix) => `${currentUser ? currentUser.email : "guest"}_${suff
 let currentCat = CATEGORIES[0];
 let currentStage = 0;
 let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
-let learnings = JSON.parse(localStorage.getItem(userKey("learnings")) || "[]");
 let chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
+
+function formatMarkdown(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/\n/g, "<br/>");
+}
+
+function updateTriesPill() {
+  const pill = document.getElementById("triesPill");
+  if (currentUser) {
+    pill.textContent = `Signed in: ${currentUser.brand || currentUser.email}`;
+  } else {
+    const used = Number(localStorage.getItem("d2c_guest_tries") || "0");
+    pill.textContent = `${Math.max(0, 5 - used)} free tries left`;
+  }
+}
 
 function initCategorySelect() {
   const sel = document.getElementById("categorySelect");
+  sel.innerHTML = "";
   CATEGORIES.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.id;
     opt.textContent = c.name;
     sel.appendChild(opt);
   });
+  sel.value = currentCat.id;
   sel.addEventListener("change", (e) => {
-    currentCat = CATEGORIES.find((c) => c.id === e.target.value);
+    currentCat = CATEGORIES.find((c) => c.id === e.target.value) || CATEGORIES[0];
     renderCategory();
     calcEcon();
   });
@@ -162,8 +174,7 @@ function renderCategory() {
   document.getElementById("catMargin").textContent = `${currentCat.margin[0]}% – ${currentCat.margin[1]}%`;
   document.getElementById("catRto").textContent = `${currentCat.rto[0]}% – ${currentCat.rto[1]}%`;
   document.getElementById("catChannel").textContent = currentCat.channel;
-  const ul = document.getElementById("catCompliance");
-  ul.innerHTML = currentCat.compliance.map((item) => `<li>${item}</li>`).join("");
+  document.getElementById("catCompliance").innerHTML = currentCat.compliance.map((i) => `<li>${i}</li>`).join("");
 }
 
 function renderStage() {
@@ -178,27 +189,15 @@ function renderStage() {
     div.innerHTML = `<input type="checkbox" ${isDone ? "checked" : ""} /> <span>${text}</span>`;
     div.querySelector("input").addEventListener("change", (e) => {
       completed[key] = e.target.checked;
-      localStorage.setItem("d2c_completed", JSON.stringify(completed));
+      localStorage.setItem(userKey("completed"), JSON.stringify(completed));
       renderStage();
     });
     list.appendChild(div);
   });
-  updateProgress();
-}
-
-function updateProgress() {
   const total = Object.values(STAGES).reduce((acc, arr) => acc + arr.length, 0);
   const doneCount = Object.values(completed).filter(Boolean).length;
   document.getElementById("progressText").textContent = `${Math.round((doneCount / total) * 100)}% Done`;
 }
-
-document.getElementById("stageTabs").addEventListener("click", (e) => {
-  if (!e.target.classList.contains("tab")) return;
-  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-  e.target.classList.add("active");
-  currentStage = Number(e.target.dataset.stage);
-  renderStage();
-});
 
 function calcEcon() {
   const price = Number(document.getElementById("price").value) || 0;
@@ -230,103 +229,46 @@ function calcEcon() {
     <div><span>Gross Margin</span><strong>${grossMargin.toFixed(1)}%</strong> (Target: ${currentCat.margin[0]}%+)</div>
     <div><span>CM1 (Before Ads)</span><strong>${cm1.toFixed(0)}</strong></div>
     <div><span>True CAC (After RTO)</span><strong>${trueCac.toFixed(0)}</strong></div>
-    <div><span>Net Profit / Delivered Order</span><strong>${netProfit.toFixed(0)}</strong></div>
+    <div><span>Net Profit / Order</span><strong>${netProfit.toFixed(0)}</strong></div>
   `;
 }
 
-document.getElementById("econForm").addEventListener("input", calcEcon);
-
-function renderBrainSearch(query = "") {
-  const q = query.trim().toLowerCase();
-  const hits = q
-    ? BRAIN_SNIPPETS.filter((s) => s.title.toLowerCase().includes(q) || s.body.toLowerCase().includes(q))
-    : BRAIN_SNIPPETS.slice(0, 3);
-  document.getElementById("brainResults").innerHTML = hits.length
-    ? hits.map((h) => `<div class="brain-hit"><strong>${h.title}</strong>${h.body}</div>`).join("")
-    : `<div class="brain-hit">No exact match. Try 'MOQ', 'RTO', 'ads', 'waiting', or 'pitch deck'.</div>`;
-}
-
-document.getElementById("brainSearch").addEventListener("input", (e) => renderBrainSearch(e.target.value));
-
-function renderLearnings() {
-  document.getElementById("learningsList").innerHTML = learnings
-    .map((l) => `<li>${l}</li>`)
-    .join("");
-}
-
-document.getElementById("saveLearningBtn").addEventListener("click", () => {
-  const input = document.getElementById("learningInput");
-  const val = input.value.trim();
-  if (!val) return;
-  learnings.unshift(val);
-  localStorage.setItem("d2c_learnings", JSON.stringify(learnings));
-  input.value = "";
-  renderLearnings();
-});
-
-initCategorySelect();
-renderStage();
-calcEcon();
-renderBrainSearch();
-renderLearnings();
-renderAuth();
-renderChat();
-
 function renderAuth() {
-  const btn = document.getElementById("authBtn");
-  btn.textContent = currentUser ? `${currentUser.brand || currentUser.email} (Switch)` : "Sign In";
+  document.getElementById("authBtn").textContent = currentUser ? `${currentUser.brand || currentUser.email}` : "Sign In";
+  updateTriesPill();
 }
-
-document.getElementById("authBtn").addEventListener("click", () => {
-  document.getElementById("authModal").classList.remove("hidden");
-});
-document.getElementById("authCancel").addEventListener("click", () => {
-  document.getElementById("authModal").classList.add("hidden");
-});
-document.getElementById("authSubmit").addEventListener("click", () => {
-  const email = document.getElementById("authEmail").value.trim();
-  const brand = document.getElementById("authBrand").value.trim();
-  if (!email) return;
-  currentUser = { email, brand };
-  localStorage.setItem("d2c_current_user", JSON.stringify(currentUser));
-  // Load this user's saved chat; start fresh if none
-  chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
-  completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
-  learnings = JSON.parse(localStorage.getItem(userKey("learnings")) || "[]");
-  document.getElementById("authModal").classList.add("hidden");
-  renderAuth();
-  renderStage();
-  renderLearnings();
-  renderChat();
-});
 
 function renderChat() {
   const box = document.getElementById("chatMessages");
   if (!chatHistory.length) {
-    box.innerHTML = `<div class="chat-msg mentor"><small>Pocket Mentor (${currentCat.name})</small>Ask me anything about your product, pricing, MOQs, or first 100 orders. I'll tailor advice to your category's ${currentCat.margin[0]}–${currentCat.margin[1]}% margin target.</div>`;
+    box.innerHTML = `<div class="chat-msg mentor"><small>Pocket Mentor</small>Hey ${currentUser?.brand || "Founder"} — I've built 10+ startups, read 1,000+ pitch decks, and watched plenty of good founders run out of cash over avoidable mistakes.<br/><br/>Tell me what you're building, what your budget looks like, or what's keeping you stuck today. Let's figure out your cleanest path from 0 to 1.</div>`;
     return;
   }
   box.innerHTML = chatHistory
-    .map((m) => `<div class="chat-msg ${m.role}"><small>${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}</small>${m.text}</div>`)
+    .map((m) => {
+      const label = m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor";
+      const body = m.isHtml ? m.text : formatMarkdown(m.text);
+      return `<div class="chat-msg ${m.role}"><small>${label}</small>${body}</div>`;
+    })
     .join("");
   box.scrollTop = box.scrollHeight;
 }
 
-const GREETINGS = new Set(["hello", "hi", "hey", "hii", "helo", "yo", "sup", "howdy", "greetings", "good morning", "good evening", "good afternoon"]);
-
-function isGreeting(q) {
-  const clean = q.toLowerCase().replace(/[^a-z ]/g, "").trim();
-  return GREETINGS.has(clean) || clean.split(" ").length <= 2 && GREETINGS.has(clean.split(" ")[0]);
-}
-
-function greetingReply() {
-  const name = currentUser?.brand ? `Hey ${currentUser.brand}!` : "Hey, welcome!";
-  return `${name} 👋 I'm your D2C Pocket Mentor — built for bootstrapped founders like you.<br/><br/>
-To give you the sharpest advice right away, tell me:<br/>
-• <strong>What product are you building?</strong> (e.g., a skincare serum, a protein supplement, a home organizer)<br/>
-• <strong>Where are you right now?</strong> — idea stage, waiting for samples, or already selling?<br/><br/>
-No fluff from me — just straight, cash-efficient guidance. 🚀`;
-}
+window.switchCategoryFromChat = (catId) => {
+  const found = CATEGORIES.find((c) => c.id === catId);
+  if (!found) return;
+  currentCat = found;
+  document.getElementById("categorySelect").value = catId;
+  renderCategory();
+  calcEcon();
+  chatHistory.push({
+    role: "mentor",
+    isHtml: true,
+    text: `Switched to <strong>${found.name}</strong> (target margin ${found.margin[0]}–${found.margin[1]}%, MOQ ${found.moq}). Fire away with your question!`
+  });
+  localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+  renderChat();
+};
 
 const CATEGORY_KEYWORDS = {
   beauty_skincare: ["serum", "cream", "skincare", "face", "hair", "shampoo", "soap", "cosmetic", "beauty", "lip", "sunscreen"],
@@ -348,20 +290,7 @@ function detectCategoryMismatch(query, selectedCatId) {
   return null;
 }
 
-window.switchCategoryFromChat = (catId) => {
-  const found = CATEGORIES.find((c) => c.id === catId);
-  if (!found) return;
-  currentCat = found;
-  document.getElementById("categorySelect").value = catId;
-  renderCategory();
-  calcEcon();
-  chatHistory.push({ role: "mentor", text: `Switched your category to <strong>${found.name}</strong>! Ask your question again and I'll tailor it to ${found.margin[0]}–${found.margin[1]}% margins & ${found.moq} MOQ.` });
-  localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
-  renderChat();
-};
-
-document.getElementById("chatForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
+async function sendQuestion(q) {
   if (!currentUser) {
     const guestTries = Number(localStorage.getItem("d2c_guest_tries") || "0");
     if (guestTries >= 5) {
@@ -369,34 +298,27 @@ document.getElementById("chatForm").addEventListener("submit", async (e) => {
       return;
     }
     localStorage.setItem("d2c_guest_tries", String(guestTries + 1));
+    updateTriesPill();
   }
 
-  const input = document.getElementById("chatInput");
-  const q = input.value.trim();
-  if (!q) return;
   chatHistory.push({ role: "user", text: q });
-  input.value = "";
   renderChat();
 
   const mismatch = detectCategoryMismatch(q, currentCat.id);
   if (mismatch) {
-    const msg = `It looks like you're asking about <strong>${mismatch.name}</strong>, but you currently have <strong>${currentCat.name}</strong> selected.<br/>Should I switch your category so my margin, compliance, and MOQ advice is accurate?<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${mismatch.id}')">Switch to ${mismatch.name}</button>`;
-    chatHistory.push({ role: "mentor", text: msg });
+    const msg = `Hold on — you're asking about <strong>${mismatch.name}</strong>, while <strong>${currentCat.name}</strong> is selected. Margin, MOQ, and compliance math are totally different.<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${mismatch.id}')">Switch to ${mismatch.name}</button>`;
+    chatHistory.push({ role: "mentor", isHtml: true, text: msg });
     localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
     renderChat();
     return;
   }
 
-  // Handle greetings naturally — don't dump playbook content
-  if (isGreeting(q)) {
-    const reply = greetingReply();
-    chatHistory.push({ role: "mentor", text: reply });
-    localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
-    renderChat();
-    return;
-  }
+  const sendBtn = document.getElementById("sendBtn");
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Thinking...";
 
   let reply = "";
+  let isHtml = false;
   try {
     const res = await fetch("/api/mentor", {
       method: "POST",
@@ -407,47 +329,118 @@ document.getElementById("chatForm").addEventListener("submit", async (e) => {
         categoryId: currentCat.id,
         userId: currentUser?.email || null,
         brandName: currentUser?.brand || "Founder",
-        history: chatHistory.slice(-5, -1)
+        history: chatHistory.slice(-7, -1)
       })
     });
     if (res.ok) {
       const data = await res.json();
-      reply = data.answer;
-      const catMatch = reply.match(/\[NEW_CATEGORY:\s*(\{.*?\})\]/s);
+      reply = data.answer || "";
+      const catMatch = reply.match(/\[NEW_CATEGORY:\s*(\{[\s\S]*?\})\]/);
       if (catMatch) {
         try {
           const newCat = JSON.parse(catMatch[1]);
           reply = reply.replace(catMatch[0], "").trim();
           if (!CATEGORIES.find((c) => c.id === newCat.id)) {
             CATEGORIES.push(newCat);
-            const opt = document.createElement("option");
-            opt.value = newCat.id;
-            opt.textContent = newCat.name;
-            document.getElementById("categorySelect").appendChild(opt);
+            customCategories.push(newCat);
+            localStorage.setItem("d2c_custom_categories", JSON.stringify(customCategories));
+            initCategorySelect();
           }
-          reply += `<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${newCat.id}')">Auto-Switch to ${newCat.name}</button>`;
+          reply = formatMarkdown(reply) + `<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${newCat.id}')">Switch to ${newCat.name}</button>`;
+          isHtml = true;
         } catch (_) {}
       }
     }
-  } catch (_) {
-    // Fallback to local brain when running offline/locally without Vercel
-  }
+  } catch (_) {}
+
+  sendBtn.disabled = false;
+  sendBtn.textContent = "Ask ✦";
 
   if (!reply) {
-    const ql = q.toLowerCase();
-    const match = BRAIN_SNIPPETS.find(
-      (s) =>
-        ql.includes(s.title.toLowerCase().split(" ")[0]) ||
-        s.title.toLowerCase().split(" ").some((w) => w.length > 3 && ql.includes(w)) ||
-        s.body.toLowerCase().split(" ").some((w) => w.length > 4 && ql.includes(w))
-    );
-    const followUp = `<br/><br/><strong>To give you sharper advice for ${currentCat.name}:</strong><br/>1. What is your target selling price &amp; landed COGS?<br/>2. Have you already sold to 10+ strangers, or are you still pre-launch?`;
-    reply = match
-      ? `<strong>${match.title} (${currentCat.name}):</strong> ${match.body}<br/><br/><em>Category Guardrail:</em> Target ${currentCat.margin[0]}%+ Gross Margin &amp; watch RTO around ${currentCat.rto[0]}–${currentCat.rto[1]}%.${followUp}`
-      : `<strong>Pocket Mentor (${currentCat.name}):</strong> Focus on validating demand with 1–3 hero SKUs before spending on inventory or ads. Target a ${currentCat.margin[0]}%+ gross margin and start with ${currentCat.channel}.${followUp}`;
+    reply = `Right now my live Gemini brain is temporarily rate-limited, and I refuse to give you a canned generic answer.\n\nGive me 30 seconds and hit **Ask** again—or in the meantime, tell me your **target selling price** and **landed COGS** so we can sanity-check whether your **${currentCat.name}** economics survive a ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO rate.`;
   }
 
-  chatHistory.push({ role: "mentor", text: reply });
+  chatHistory.push({ role: "mentor", text: reply, isHtml });
   localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
   renderChat();
+}
+
+// Event Wiring
+document.getElementById("stageTabs").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("tab")) return;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  e.target.classList.add("active");
+  currentStage = Number(e.target.dataset.stage);
+  renderStage();
 });
+
+document.getElementById("econForm").addEventListener("input", calcEcon);
+document.getElementById("toolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.remove("hidden"));
+document.getElementById("closeToolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.add("hidden"));
+document.getElementById("authBtn").addEventListener("click", () => document.getElementById("authModal").classList.remove("hidden"));
+document.getElementById("authCancel").addEventListener("click", () => document.getElementById("authModal").classList.add("hidden"));
+
+document.getElementById("authSubmit").addEventListener("click", async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const brand = document.getElementById("authBrand").value.trim();
+  if (!email) return;
+  currentUser = { email, brand };
+  localStorage.setItem("d2c_current_user", JSON.stringify(currentUser));
+  chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
+  completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+  document.getElementById("authModal").classList.add("hidden");
+
+  // Sync saved history from Supabase if local history is empty
+  if (!chatHistory.length) {
+    try {
+      const r = await fetch("/api/mentor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "load_history", userId: email })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d.history) && d.history.length) {
+          chatHistory = d.history.map((row) => ({ role: row.role, text: row.message }));
+          localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+        }
+      }
+    } catch (_) {}
+  }
+
+  renderAuth();
+  renderStage();
+  renderChat();
+});
+
+const chatInput = document.getElementById("chatInput");
+chatInput.addEventListener("input", () => {
+  chatInput.style.height = "auto";
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + "px";
+});
+chatInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById("chatForm").requestSubmit();
+  }
+});
+
+document.getElementById("chatForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = chatInput.value.trim();
+  if (!q) return;
+  chatInput.value = "";
+  chatInput.style.height = "48px";
+  sendQuestion(q);
+});
+
+document.getElementById("starterChips").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("chip")) return;
+  sendQuestion(e.target.dataset.prompt);
+});
+
+initCategorySelect();
+renderStage();
+calcEcon();
+renderAuth();
+renderChat();
