@@ -151,19 +151,22 @@ function updateTriesPill() {
 }
 
 function initCategorySelect() {
-  const sel = document.getElementById("categorySelect");
-  sel.innerHTML = "";
-  CATEGORIES.forEach((c) => {
-    const opt = document.createElement("option");
-    opt.value = c.id;
-    opt.textContent = c.name;
-    sel.appendChild(opt);
-  });
-  sel.value = currentCat.id;
-  sel.addEventListener("change", (e) => {
-    currentCat = CATEGORIES.find((c) => c.id === e.target.value) || CATEGORIES[0];
-    renderCategory();
-    calcEcon();
+  const selects = [document.getElementById("categorySelect"), document.getElementById("drawerCategorySelect")].filter(Boolean);
+  selects.forEach((sel) => {
+    sel.innerHTML = "";
+    CATEGORIES.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+    sel.value = currentCat.id;
+    sel.onchange = (e) => {
+      currentCat = CATEGORIES.find((c) => c.id === e.target.value) || CATEGORIES[0];
+      selects.forEach((s) => { s.value = currentCat.id; });
+      renderCategory();
+      calcEcon();
+    };
   });
   renderCategory();
 }
@@ -357,7 +360,18 @@ async function sendQuestion(q) {
   sendBtn.textContent = "Ask ✦";
 
   if (!reply) {
-    reply = `Right now my live Gemini brain is temporarily rate-limited, and I refuse to give you a canned generic answer.\n\nGive me 30 seconds and hit **Ask** again—or in the meantime, tell me your **target selling price** and **landed COGS** so we can sanity-check whether your **${currentCat.name}** economics survive a ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO rate.`;
+    // Smart fallback: actually parse numbers (price, cogs, budget) if founder provided them!
+    const priceMatch = q.match(/(?:price|selling|sp|mrp)\D*(\d{2,6})/i);
+    const cogsMatch = q.match(/(?:cogs|cost|landed)\D*(\d{2,6})/i);
+    if (priceMatch && cogsMatch) {
+      const sp = Number(priceMatch[1]);
+      const cg = Number(cogsMatch[1]);
+      const gm = sp > 0 ? (((sp - cg) / sp) * 100).toFixed(1) : 0;
+      const cm1 = sp - cg - 65; // ~55 shipping + ~10 gateway
+      reply = `Let's run the quick survival math on **SP ${sp} / COGS ${cg}** for **${currentCat.name}**:\n\n• **Gross Margin:** **${gm}%** (Target for this category is ${currentCat.margin[0]}%+)\n• **Estimated CM1 (after ~55 shipping & ~10 gateway):** **~${cm1} per delivered order**\n• **RTO Reality Check:** At ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO, your real CAC jumps 15–20% above your ad dashboard.\n\n*Live AI hit a temporary rate limit—what's your plan for the first 100 orders (organic/seeding vs. ads)?*`;
+    } else {
+      reply = `My live AI model hit a quick free-tier rate limit—hit **Ask ✦** again in ~20 seconds.\n\nMeanwhile, drop your **target selling price**, **landed COGS**, and **total budget** if you haven't yet so we can stress-test your **${currentCat.name}** numbers right away.`;
+    }
   }
 
   chatHistory.push({ role: "mentor", text: reply, isHtml });

@@ -99,11 +99,11 @@ How you talk & think:
       { role: "user", parts: [{ text: question + ragContext }] }
     ];
 
+    // Use 1 efficient call first (no search tool by default so free-tier quota lasts 10x longer)
     const attempts = [
-      { model: "gemini-3.8-flash", search: true },
       { model: "gemini-3.8-flash", search: false },
-      { model: "gemini-2.5-flash", search: false },
-      { model: "gemini-2.0-flash", search: false }
+      { model: "gemini-3.8-flash-lite", search: false },
+      { model: "gemini-2.5-flash-lite", search: false }
     ];
 
     let answer = "";
@@ -116,7 +116,6 @@ How you talk & think:
           contents,
           generationConfig: { temperature: 0.9, maxOutputTokens: 1024 }
         };
-        if (attempt.search) body.tools = [{ google_search: {} }];
 
         const r = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${attempt.model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
@@ -128,10 +127,34 @@ How you talk & think:
           answer = text;
           break;
         }
-        lastError = data?.error?.message || `HTTP ${r.status}`;
+        lastError = `${attempt.model}: ${data?.error?.message || `HTTP ${r.status}`}`;
       } catch (e) {
         lastError = e.message;
       }
+    }
+
+    // Optional ultra-fast free fallback if GROQ_API_KEY is configured in Vercel
+    if (!answer && process.env.GROQ_API_KEY) {
+      try {
+        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            temperature: 0.85,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
+              { role: "user", content: question + ragContext }
+            ]
+          })
+        });
+        const gData = await groqRes.json();
+        answer = gData?.choices?.[0]?.message?.content || "";
+      } catch (_) {}
     }
 
     if (!answer) {
