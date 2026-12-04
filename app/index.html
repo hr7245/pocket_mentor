@@ -118,8 +118,12 @@
   <main class="chat-workspace">
     <div class="chat-status-bar">
       <span class="live-dot"></span>
-      <span id="chatContextLabel">Mentor Brain Active • Learns automatically from every conversation</span>
-      <span class="tries-pill" id="triesPill">5 free tries left</span>
+      <span id="chatContextLabel">Mentor Brain Active • Learns automatically</span>
+      <div class="chat-actions">
+        <button type="button" id="newChatBtn" class="mini-btn" title="Start a new chat">New Chat</button>
+        <button type="button" id="downloadChatBtn" class="mini-btn" title="Download chat transcript">Download</button>
+        <span class="tries-pill" id="triesPill">5 free tries left</span>
+      </div>
     </div>
 
     <div id="chatMessages" class="chat-messages"></div>
@@ -131,12 +135,15 @@
       <button type="button" class="chip" data-prompt="Tear down what makes 90% of early D2C pitch decks fail with VCs.">Why D2C pitch decks fail</button>
     </div>
 
+    <div id="attachmentPreview" class="attachment-preview hidden"></div>
+
     <form id="chatForm" class="chat-composer">
+      <input type="file" id="fileInput" accept="image/*,.txt,.csv,.md,.json,.pdf" class="hidden" multiple />
+      <button type="button" id="attachBtn" class="attach-btn" title="Attach pitch deck, P&amp;L CSV, or product image">📎</button>
       <textarea
         id="chatInput"
         rows="2"
-        placeholder="Tell me what you're building, your budget, or where you're stuck... (Enter to send, Shift+Enter for new line)"
-        required
+        placeholder="Tell me what you're building, attach a P&amp;L/deck/photo, or ask anything... (Enter to send, Shift+Enter for new line)"
       ></textarea>
       <button type="submit" id="sendBtn" class="send-btn">Ask ✦</button>
     </form>

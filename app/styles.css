@@ -121,18 +121,33 @@ select:focus, input:focus, textarea:focus {
 .chat-status-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   font-size: 0.78rem;
   color: var(--muted);
   padding: 0.25rem 0.5rem;
 }
+.chat-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mini-btn {
+  font-size: 0.74rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.mini-btn:hover { border-color: var(--blue); color: var(--blue); }
 .live-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--green);
   box-shadow: 0 0 10px var(--green);
 }
 .tries-pill {
-  margin-left: auto;
   font-size: 0.74rem;
   padding: 0.18rem 0.55rem;
   border-radius: 999px;
@@ -141,6 +156,35 @@ select:focus, input:focus, textarea:focus {
   color: var(--orange);
   font-weight: 600;
 }
+.hidden { display: none !important; }
+.attachment-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.25rem 0.4rem;
+}
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--blue);
+}
+.att-chip button {
+  padding: 0; border: none; background: transparent; color: var(--orange); cursor: pointer; font-size: 0.85rem;
+}
+.attach-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.attach-btn:hover { border-color: var(--purple); }
 
 .chat-messages {
   flex: 1;

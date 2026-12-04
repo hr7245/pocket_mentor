@@ -1,5 +1,5 @@
 // Serverless function for Vercel (/api/mentor)
-// Env vars: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY
+// Env vars: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, (optional) GROQ_API_KEY
 
 const stripHtml = (s = "") =>
   String(s)
@@ -14,7 +14,6 @@ function sanitizeHistory(history = []) {
     const text = stripHtml(m.text);
     if (!text) continue;
     const role = m.role === "user" ? "user" : "model";
-    // Gemini requires alternating user/model turns starting with user
     if (cleaned.length === 0 && role !== "user") continue;
     if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === role) {
       cleaned[cleaned.length - 1].parts[0].text += "\n" + text;
@@ -22,19 +21,15 @@ function sanitizeHistory(history = []) {
       cleaned.push({ role, parts: [{ text }] });
     }
   }
-  // Ensure last turn in history is model so the new user question alternates cleanly
-  if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === "user") {
-    cleaned.pop();
-  }
+  if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === "user") cleaned.pop();
   return cleaned;
 }
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { question, categoryName, categoryId, userId, brandName, history, mode } = req.body || {};
+  const { question, categoryName, categoryId, userId, brandName, history, attachments, mode } = req.body || {};
 
-  // Allow fetching saved chat history for returning signed-in founders
   if (mode === "load_history" && userId && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
     try {
       const r = await fetch(
@@ -53,23 +48,24 @@ export default async function handler(req, res) {
     }
   }
 
-  if (!question) return res.status(400).json({ error: "Question is required" });
+  if (!question && (!attachments || !attachments.length)) {
+    return res.status(400).json({ error: "Question or attachment is required" });
+  }
 
-  const systemPrompt = `You are a battle-tested startup buddy and Pocket Mentor. You have personally built 10+ profitable consumer & tech companies, reviewed 1,000+ pitch decks, negotiated with 100+ VCs and angels, and seen dozens of startups go bankrupt for stupid, avoidable reasons (high MOQs, burning cash on Meta ads before PMF, bad co-founder splits, ignoring unit economics & RTO).
+  const systemPrompt = `You are a blunt, high-conviction startup co-founder & Pocket Mentor. You have built 10+ profitable companies, torn down 1,000+ pitch decks, negotiated with 100+ VCs, and watched dozens of brands go bankrupt from stupid mistakes (oversized MOQs, burning cash on Meta ads before PMF, bad co-founder equity splits, ignoring GST/RTO/working capital).
 
 Founder/Brand: ${brandName || "Founder"}
 Selected Category: ${categoryName || "General D2C"}
 
-How you talk & think:
-1. Sound like a sharp, warm, straight-talking human co-founder over coffee—NEVER like a textbook, corporate consultant, or AI assistant.
-2. Personalize your response to ${brandName || "this founder"}'s exact situation. Even if asked a common question, frame it fresh using concrete examples, rough numbers (COGS, MOQ, Gross Margin, CAC, RTO), and hard-won stories/patterns from real startups.
-3. If the question is broad or missing key numbers (price, budget, current stage, target customer), give a sharp initial take AND ask 2–3 laser-focused follow-up questions so you can dial in the exact numbers together.
-4. Use the provided Corpus Excerpts naturally when relevant—synthesize the wisdom in your own voice rather than quoting mechanically.
-5. Category Intelligence: If the founder's product clearly belongs in a DIFFERENT category than "${categoryName}" (or isn't in the list at all), call it out naturally AND append this exact tag on the last line so the app updates automatically:
+How you respond:
+1. Talk like a sharp veteran operator over coffee—direct, specific, opinionated, zero corporate fluff. Never say "Great question!" or give generic lists.
+2. ALWAYS do the real math with whatever numbers the founder gives (MRP vs Net Realized Value ex-GST, COGS %, Gross Margin, CM1 after ₹50-70 shipping & RTO, Break-even ROAS, inventory cash lockup vs marketing budget). Point out where a model breaks or works.
+3. If they share an attachment (pitch deck text, P&L CSV, or product image), critique it ruthlessly and constructively line-by-line.
+4. Keep your structure punchy: **Verdict** -> **The Real Math / Trap** -> **Exact Next 3 Moves** -> **1-2 sharp follow-up questions** (only ask what they haven't told you yet).
+5. Category Intelligence: If the founder's product clearly belongs in a DIFFERENT category than "${categoryName}", call it out and append this tag at the very end:
 [NEW_CATEGORY: {"id":"short_slug","name":"Accurate Category Name","margin":[55,70],"rto":[8,15],"moq":"200-500 units","channel":"Best 0-to-1 channel","compliance":["Compliance 1","Compliance 2"]}]`;
 
   try {
-    // 1. Retrieve relevant knowledge from Supabase (articles, podcasts, & past learned chats)
     let ragContext = "";
     const sbHeaders = {
       "Content-Type": "application/json",
@@ -77,7 +73,7 @@ How you talk & think:
       Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`
     };
 
-    if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && question) {
       try {
         const matchRes = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/match_knowledge`, {
           method: "POST",
@@ -93,47 +89,56 @@ How you talk & think:
       } catch (_) {}
     }
 
-    const cleanHistory = sanitizeHistory(history);
-    const contents = [
-      ...cleanHistory,
-      { role: "user", parts: [{ text: question + ragContext }] }
-    ];
+    // Build multimodal parts (text + attachments)
+    let textPayload = question || "Review the attached file(s) and give me your honest founder critique.";
+    const imageParts = [];
+    for (const att of Array.isArray(attachments) ? attachments : []) {
+      if (att.type?.startsWith("image/") && att.base64) {
+        imageParts.push({ inline_data: { mime_type: att.type, data: att.base64 } });
+      } else if (att.text) {
+        textPayload += `\n\n[Attached File: ${att.name}]\n${att.text.slice(0, 6000)}`;
+      }
+    }
 
-    // Use 1 efficient call first (no search tool by default so free-tier quota lasts 10x longer)
-    const attempts = [
-      { model: "gemini-3.8-flash", search: false },
-      { model: "gemini-3.8-flash-lite", search: false },
-      { model: "gemini-2.5-flash-lite", search: false }
-    ];
+    const cleanHistory = sanitizeHistory(history);
+    const userParts = [{ text: textPayload + ragContext }, ...imageParts];
+    const contents = [...cleanHistory, { role: "user", parts: userParts }];
 
     let answer = "";
     let lastError = "";
 
-    for (const attempt of attempts) {
-      try {
-        const body = {
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: { temperature: 0.9, maxOutputTokens: 1024 }
-        };
+    // 1. If GROQ_API_KEY is configured and no images are attached, Groq Llama 3.3 70B is fast & generous (14,400/day free)
+    //    Otherwise try Gemini models first, then fall back to Groq.
+    const geminiModels = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
-        const r = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${attempt.model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
-          { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-        );
-        const data = await r.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (r.ok && text) {
-          answer = text;
-          break;
+    if (process.env.GEMINI_API_KEY) {
+      for (const model of geminiModels) {
+        try {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: systemPrompt }] },
+                contents,
+                generationConfig: { temperature: 0.85, maxOutputTokens: 1400 }
+              })
+            }
+          );
+          const data = await r.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (r.ok && text) {
+            answer = text;
+            break;
+          }
+          lastError = `${model}: ${data?.error?.message || `HTTP ${r.status}`}`;
+        } catch (e) {
+          lastError = e.message;
         }
-        lastError = `${attempt.model}: ${data?.error?.message || `HTTP ${r.status}`}`;
-      } catch (e) {
-        lastError = e.message;
       }
     }
 
-    // Optional ultra-fast free fallback if GROQ_API_KEY is configured in Vercel
     if (!answer && process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -145,26 +150,30 @@ How you talk & think:
           body: JSON.stringify({
             model: "llama-3.3-70b-versatile",
             temperature: 0.85,
+            max_tokens: 1400,
             messages: [
               { role: "system", content: systemPrompt },
               ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
-              { role: "user", content: question + ragContext }
+              { role: "user", content: textPayload + ragContext }
             ]
           })
         });
         const gData = await groqRes.json();
         answer = gData?.choices?.[0]?.message?.content || "";
-      } catch (_) {}
+        if (!answer && gData?.error?.message) lastError += ` | groq: ${gData.error.message}`;
+      } catch (e) {
+        lastError += ` | groq: ${e.message}`;
+      }
     }
 
     if (!answer) {
-      return res.status(503).json({ error: lastError || "Models busy" });
+      return res.status(503).json({ error: lastError || "All AI providers busy" });
     }
 
-    // 2. Automatically learn from every substantive chat & persist user history
+    // Automatically save to learned_brain + chat_history
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const tasks = [];
-      if (question.trim().length > 12) {
+      if ((question || "").trim().length > 10) {
         tasks.push(
           fetch(`${process.env.SUPABASE_URL}/rest/v1/learned_brain`, {
             method: "POST",
@@ -183,7 +192,7 @@ How you talk & think:
             method: "POST",
             headers: sbHeaders,
             body: JSON.stringify([
-              { user_id: userId, role: "user", message: question },
+              { user_id: userId, role: "user", message: question || "[Attachment]" },
               { user_id: userId, role: "mentor", message: answer }
             ])
           })

@@ -129,6 +129,7 @@ let currentCat = CATEGORIES[0];
 let currentStage = 0;
 let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
 let chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
+let pendingAttachments = [];
 
 function formatMarkdown(text) {
   return String(text)
@@ -293,6 +294,64 @@ function detectCategoryMismatch(query, selectedCatId) {
   return null;
 }
 
+function renderAttachments() {
+  const box = document.getElementById("attachmentPreview");
+  if (!pendingAttachments.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = pendingAttachments
+    .map((a, i) => `<span class="att-chip">📄 ${a.name} <button type="button" onclick="removeAttachment(${i})">✕</button></span>`)
+    .join("");
+}
+
+window.removeAttachment = (idx) => {
+  pendingAttachments.splice(idx, 1);
+  renderAttachments();
+};
+
+document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+document.getElementById("fileInput").addEventListener("change", async (e) => {
+  for (const file of e.target.files) {
+    if (file.size > 4 * 1024 * 1024) continue;
+    if (file.type.startsWith("image/")) {
+      const base64 = await new Promise((res) => {
+        const reader = new FileReader();
+        reader.onload = () => res(reader.result.split(",")[1]);
+        reader.readAsDataURL(file);
+      });
+      pendingAttachments.push({ name: file.name, type: file.type, base64 });
+    } else {
+      const text = await file.text();
+      pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
+    }
+  }
+  e.target.value = "";
+  renderAttachments();
+});
+
+document.getElementById("newChatBtn").addEventListener("click", () => {
+  chatHistory = [];
+  pendingAttachments = [];
+  localStorage.setItem(userKey("chat"), "[]");
+  renderAttachments();
+  renderChat();
+});
+
+document.getElementById("downloadChatBtn").addEventListener("click", () => {
+  if (!chatHistory.length) return;
+  const md = chatHistory
+    .map((m) => `### ${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}\n${m.text.replace(/<[^>]+>/g, "")}\n`)
+    .join("\n---\n\n");
+  const blob = new Blob([md], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `pocket-mentor-chat-${new Date().toISOString().slice(0, 10)}.md`;
+  a.click();
+});
+
 async function sendQuestion(q) {
   if (!currentUser) {
     const guestTries = Number(localStorage.getItem("d2c_guest_tries") || "0");
@@ -304,7 +363,12 @@ async function sendQuestion(q) {
     updateTriesPill();
   }
 
-  chatHistory.push({ role: "user", text: q });
+  const attachedNow = [...pendingAttachments];
+  pendingAttachments = [];
+  renderAttachments();
+
+  const displayMsg = attachedNow.length ? `${q}\n📎 ${attachedNow.map((a) => a.name).join(", ")}` : q;
+  chatHistory.push({ role: "user", text: displayMsg });
   renderChat();
 
   const mismatch = detectCategoryMismatch(q, currentCat.id);
@@ -321,6 +385,7 @@ async function sendQuestion(q) {
   sendBtn.textContent = "Thinking...";
 
   let reply = "";
+  let apiErrorDetail = "";
   let isHtml = false;
   try {
     const res = await fetch("/api/mentor", {
@@ -332,12 +397,13 @@ async function sendQuestion(q) {
         categoryId: currentCat.id,
         userId: currentUser?.email || null,
         brandName: currentUser?.brand || "Founder",
-        history: chatHistory.slice(-7, -1)
+        history: chatHistory.slice(-7, -1),
+        attachments: attachedNow
       })
     });
-    if (res.ok) {
-      const data = await res.json();
-      reply = data.answer || "";
+    const data = await res.json();
+    if (res.ok && data.answer) {
+      reply = data.answer;
       const catMatch = reply.match(/\[NEW_CATEGORY:\s*(\{[\s\S]*?\})\]/);
       if (catMatch) {
         try {
@@ -353,24 +419,28 @@ async function sendQuestion(q) {
           isHtml = true;
         } catch (_) {}
       }
+    } else if (data?.error) {
+      apiErrorDetail = data.error;
     }
-  } catch (_) {}
+  } catch (err) {
+    apiErrorDetail = err.message;
+  }
 
   sendBtn.disabled = false;
   sendBtn.textContent = "Ask ✦";
 
   if (!reply) {
-    // Smart fallback: actually parse numbers (price, cogs, budget) if founder provided them!
     const priceMatch = q.match(/(?:price|selling|sp|mrp)\D*(\d{2,6})/i);
     const cogsMatch = q.match(/(?:cogs|cost|landed)\D*(\d{2,6})/i);
+    const diag = apiErrorDetail ? `\n\n*(API Status: ${apiErrorDetail})*` : "";
     if (priceMatch && cogsMatch) {
       const sp = Number(priceMatch[1]);
       const cg = Number(cogsMatch[1]);
       const gm = sp > 0 ? (((sp - cg) / sp) * 100).toFixed(1) : 0;
-      const cm1 = sp - cg - 65; // ~55 shipping + ~10 gateway
-      reply = `Let's run the quick survival math on **SP ${sp} / COGS ${cg}** for **${currentCat.name}**:\n\n• **Gross Margin:** **${gm}%** (Target for this category is ${currentCat.margin[0]}%+)\n• **Estimated CM1 (after ~55 shipping & ~10 gateway):** **~${cm1} per delivered order**\n• **RTO Reality Check:** At ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO, your real CAC jumps 15–20% above your ad dashboard.\n\n*Live AI hit a temporary rate limit—what's your plan for the first 100 orders (organic/seeding vs. ads)?*`;
+      const cm1 = sp - cg - 65;
+      reply = `Let's run the quick survival math on **SP ${sp} / COGS ${cg}** for **${currentCat.name}**:\n\n• **Gross Margin:** **${gm}%** (Target: ${currentCat.margin[0]}%+)\n• **Est. CM1 (after shipping & gateway):** **~${cm1}/unit**\n• **RTO Watch:** At ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO, true CAC jumps 15–20%.${diag}`;
     } else {
-      reply = `My live AI model hit a quick free-tier rate limit—hit **Ask ✦** again in ~20 seconds.\n\nMeanwhile, drop your **target selling price**, **landed COGS**, and **total budget** if you haven't yet so we can stress-test your **${currentCat.name}** numbers right away.`;
+      reply = `Live AI couldn't respond right now.${diag}\n\nTry hitting **Ask ✦** again, or add a free **GROQ_API_KEY** in Vercel Environment Variables so you never hit Gemini free-tier limits.`;
     }
   }
 
@@ -442,10 +512,10 @@ chatInput.addEventListener("keydown", (e) => {
 document.getElementById("chatForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = chatInput.value.trim();
-  if (!q) return;
+  if (!q && !pendingAttachments.length) return;
   chatInput.value = "";
   chatInput.style.height = "48px";
-  sendQuestion(q);
+  sendQuestion(q || "Review my attached file(s) and give me your honest critique.");
 });
 
 document.getElementById("starterChips").addEventListener("click", (e) => {
