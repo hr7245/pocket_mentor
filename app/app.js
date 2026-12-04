@@ -327,6 +327,8 @@ To give you the sharpest advice right away, tell me:<br/>
 • <strong>Where are you right now?</strong> — idea stage, waiting for samples, or already selling?<br/><br/>
 No fluff from me — just straight, cash-efficient guidance. 🚀`;
 }
+
+const CATEGORY_KEYWORDS = {
   beauty_skincare: ["serum", "cream", "skincare", "face", "hair", "shampoo", "soap", "cosmetic", "beauty", "lip", "sunscreen"],
   food_beverage: ["snack", "coffee", "tea", "chocolate", "drink", "beverage", "sauce", "food", "cookie", "bar"],
   apparel_fashion: ["shirt", "t-shirt", "hoodie", "jeans", "dress", "apparel", "clothing", "fashion", "shoe", "sneaker"],
