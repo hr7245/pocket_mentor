@@ -3,6 +3,9 @@
 //   $env:SUPABASE_ANON_KEY="YOUR_PUBLISHABLE_KEY"
 //   node scripts/ingest.mjs
 
+import fs from "fs";
+import path from "path";
+
 const SOURCES = [
   // Core Startup & PMF Essays
   { title: "How to Get Startup Ideas (Paul Graham)", url: "https://paulgraham.com/startupideas.html" },
@@ -64,10 +67,10 @@ function extractText(raw, isRss) {
     .join(" || ");
 }
 
-const chunkText = (text, size = 900) => {
+const chunkText = (text, size = 900, maxChunks = 15) => {
   const chunks = [];
   for (let i = 0; i < text.length; i += size) chunks.push(text.slice(i, i + size));
-  return chunks.slice(0, 15);
+  return chunks.slice(0, maxChunks);
 };
 
 async function run() {
@@ -77,6 +80,40 @@ async function run() {
   }
 
   let totalSaved = 0;
+
+  // 1. Ingest all local Knowledge Brain markdown playbooks (including 09-gtm-and-marketing-mastery.md)
+  const kbDir = path.resolve("knowledge-brain");
+  if (fs.existsSync(kbDir)) {
+    for (const file of fs.readdirSync(kbDir).filter((f) => f.endsWith(".md"))) {
+      const rawMd = fs.readFileSync(path.join(kbDir, file), "utf8");
+      const chunks = chunkText(rawMd.replace(/\s+/g, " ").trim(), 900, 100);
+      const rows = chunks.map((content) => ({
+        source_title: `Brain Playbook: ${file}`,
+        source_url: `local://knowledge-brain/${file}`,
+        content
+      }));
+      if (rows.length) {
+        const sbRes = await fetch(`${process.env.SUPABASE_URL}/rest/v1/knowledge_chunks`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: process.env.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`,
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify(rows)
+        });
+        if (sbRes.ok) {
+          totalSaved += rows.length;
+          console.log(`✅ ${rows.length} chunks saved from ${file}`);
+        } else {
+          console.error(`❌ ${file}: ${await sbRes.text()}`);
+        }
+      }
+    }
+  }
+
+  // 2. Ingest external articles & podcast RSS feeds
   for (const src of SOURCES) {
     try {
       const res = await fetch(src.url, { headers: { "User-Agent": "PocketMentorCorpusBot/1.0" } });
