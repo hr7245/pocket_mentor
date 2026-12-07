@@ -112,11 +112,10 @@ How you respond:
     const contents = [...cleanHistory, { role: "user", parts: userParts }];
 
     let answer = "";
-    let lastError = "";
+    const errors = [];
 
-    // 1. If GROQ_API_KEY is configured and no images are attached, Groq Llama 3.3 70B is fast & generous (14,400/day free)
-    //    Otherwise try Gemini models first, then fall back to Groq.
-    const geminiModels = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    // Active Dec 2026 Gemini models
+    const geminiModels = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
     if (process.env.GEMINI_API_KEY) {
       for (const model of geminiModels) {
@@ -139,42 +138,57 @@ How you respond:
             answer = text;
             break;
           }
-          lastError = `${model}: ${data?.error?.message || `HTTP ${r.status}`}`;
+          errors.push(`${model}: ${data?.error?.message || `HTTP ${r.status}`}`);
         } catch (e) {
-          lastError = e.message;
+          errors.push(`${model}: ${e.message}`);
         }
       }
     }
 
+    // Groq fallback: auto-discover active models on the user's Groq key so retired IDs never block
     if (!answer && process.env.GROQ_API_KEY) {
       try {
-        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.GROQ_API_KEY}`
-          },
-          body: JSON.stringify({
-            model: "llama-3.3-70b-versatile",
-            temperature: 0.85,
-            max_tokens: 1400,
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
-              { role: "user", content: textPayload + ragContext }
-            ]
-          })
+        const listRes = await fetch("https://api.groq.com/openai/v1/models", {
+          headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }
         });
-        const gData = await groqRes.json();
-        answer = gData?.choices?.[0]?.message?.content || "";
-        if (!answer && gData?.error?.message) lastError += ` | groq: ${gData.error.message}`;
+        const listData = await listRes.json();
+        const availableIds = (listData?.data || [])
+          .map((m) => m.id)
+          .filter((id) => !/whisper|guard|tts|embedding|orpheus/i.test(id));
+        const preferred = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "llama-3.1-8b-instant"];
+        const groqModel = preferred.find((p) => availableIds.includes(p)) || availableIds[0];
+
+        if (groqModel) {
+          const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+            },
+            body: JSON.stringify({
+              model: groqModel,
+              temperature: 0.85,
+              max_tokens: 1400,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
+                { role: "user", content: textPayload + ragContext }
+              ]
+            })
+          });
+          const gData = await groqRes.json();
+          answer = gData?.choices?.[0]?.message?.content || "";
+          if (!answer && gData?.error?.message) errors.push(`groq (${groqModel}): ${gData.error.message}`);
+        } else {
+          errors.push(`groq: no chat models found (${JSON.stringify(listData?.error || availableIds)})`);
+        }
       } catch (e) {
-        lastError += ` | groq: ${e.message}`;
+        errors.push(`groq: ${e.message}`);
       }
     }
 
     if (!answer) {
-      return res.status(503).json({ error: lastError || "All AI providers busy" });
+      return res.status(503).json({ error: errors.join(" | ") || "All AI providers busy" });
     }
 
     // Automatically save to learned_brain + chat_history
