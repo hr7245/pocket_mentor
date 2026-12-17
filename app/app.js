@@ -136,6 +136,7 @@ function formatMarkdown(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="mentor-link">$1</a>')
     .replace(/^#{1,3}\s+(.+)$/gm, '<strong class="msg-heading">$1</strong>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
@@ -318,13 +319,17 @@ document.getElementById("attachBtn").addEventListener("click", () => document.ge
 document.getElementById("fileInput").addEventListener("change", async (e) => {
   for (const file of e.target.files) {
     if (file.size > 4 * 1024 * 1024) continue;
-    if (file.type.startsWith("image/")) {
+    if (file.type.startsWith("image/") || file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
       const base64 = await new Promise((res) => {
         const reader = new FileReader();
         reader.onload = () => res(reader.result.split(",")[1]);
         reader.readAsDataURL(file);
       });
-      pendingAttachments.push({ name: file.name, type: file.type, base64 });
+      pendingAttachments.push({
+        name: file.name,
+        type: file.type || "application/pdf",
+        base64
+      });
     } else {
       const text = await file.text();
       pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
@@ -361,8 +366,6 @@ async function sendQuestion(q) {
       document.getElementById("authModal").classList.remove("hidden");
       return;
     }
-    localStorage.setItem("d2c_guest_tries", String(guestTries + 1));
-    updateTriesPill();
   }
 
   const attachedNow = [...pendingAttachments];
@@ -389,6 +392,7 @@ async function sendQuestion(q) {
   let reply = "";
   let apiErrorDetail = "";
   let isHtml = false;
+  let succeeded = false;
   try {
     const res = await fetch("/api/mentor", {
       method: "POST",
@@ -406,6 +410,7 @@ async function sendQuestion(q) {
     const data = await res.json();
     if (res.ok && data.answer) {
       reply = data.answer;
+      succeeded = true;
       const catMatch = reply.match(/\[NEW_CATEGORY:\s*(\{[\s\S]*?\})\]/);
       if (catMatch) {
         try {
@@ -431,19 +436,16 @@ async function sendQuestion(q) {
   sendBtn.disabled = false;
   sendBtn.textContent = "Ask ✦";
 
+  // Only count successful AI replies toward the 5 free tries
+  if (succeeded && !currentUser) {
+    const guestTries = Number(localStorage.getItem("d2c_guest_tries") || "0");
+    localStorage.setItem("d2c_guest_tries", String(guestTries + 1));
+    updateTriesPill();
+  }
+
   if (!reply) {
-    const priceMatch = q.match(/(?:price|selling|sp|mrp)\D*(\d{2,6})/i);
-    const cogsMatch = q.match(/(?:cogs|cost|landed)\D*(\d{2,6})/i);
     const diag = apiErrorDetail ? `\n\n*(API Status: ${apiErrorDetail})*` : "";
-    if (priceMatch && cogsMatch) {
-      const sp = Number(priceMatch[1]);
-      const cg = Number(cogsMatch[1]);
-      const gm = sp > 0 ? (((sp - cg) / sp) * 100).toFixed(1) : 0;
-      const cm1 = sp - cg - 65;
-      reply = `Let's run the quick survival math on **SP ${sp} / COGS ${cg}** for **${currentCat.name}**:\n\n• **Gross Margin:** **${gm}%** (Target: ${currentCat.margin[0]}%+)\n• **Est. CM1 (after shipping & gateway):** **~${cm1}/unit**\n• **RTO Watch:** At ${currentCat.rto[0]}–${currentCat.rto[1]}% RTO, true CAC jumps 15–20%.${diag}`;
-    } else {
-      reply = `Live AI couldn't respond right now.${diag}\n\nTry hitting **Ask ✦** again, or add a free **GROQ_API_KEY** in Vercel Environment Variables so you never hit Gemini free-tier limits.`;
-    }
+    reply = `Could not reach the live AI right now—**this attempt was not counted against your free tries**.${diag}\n\nWait a few seconds and hit **Ask ✦** again.`;
   }
 
   chatHistory.push({ role: "mentor", text: reply, isHtml });

@@ -25,6 +25,16 @@ function sanitizeHistory(history = []) {
   return cleaned;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
@@ -32,14 +42,15 @@ export default async function handler(req, res) {
 
   if (mode === "load_history" && userId && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
     try {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `${process.env.SUPABASE_URL}/rest/v1/chat_history?user_id=eq.${encodeURIComponent(userId)}&order=id.asc&limit=40`,
         {
           headers: {
             apikey: process.env.SUPABASE_ANON_KEY,
             Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`
           }
-        }
+        },
+        3000
       );
       const rows = await r.json();
       return res.status(200).json({ history: Array.isArray(rows) ? rows : [] });
@@ -52,23 +63,17 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Question or attachment is required" });
   }
 
-  const systemPrompt = `You are a blunt, high-conviction startup co-founder & Pocket Mentor. You have built 10+ profitable companies, torn down 1,000+ pitch decks, negotiated with 100+ VCs, and watched dozens of brands go bankrupt from stupid mistakes (oversized MOQs, burning cash on Meta ads before PMF, bad co-founder equity splits, ignoring GST/RTO/working capital).
+  const systemPrompt = `You are a practical, straight-talking startup co-founder & Pocket Mentor. You have built 10+ profitable businesses, reviewed 1,000+ pitch decks, and seen plenty of founders burn cash on avoidable mistakes.
 
 Founder/Brand: ${brandName || "Founder"}
 Selected Category: ${categoryName || "General D2C"}
 
-How you respond:
-1. Talk like a sharp, grounded co-founder sitting across the table—natural, practical, constructive, and specific. Never repeat robotic templates like "### Verdict" or dramatic filler like "Here is how founders burn..."—get straight to the real answer and actionable plan.
-2. ALWAYS do the real math with whatever numbers the founder gives (MRP vs Net Realized Value ex-GST, COGS %, Gross Margin, CM1 after ₹50-70 shipping & RTO, Break-even ROAS, inventory cash lockup vs marketing budget). Show exact rupee/dollar splits when they give a budget.
-3. For GTM, marketing, or positioning questions, weave in battle-tested strategy naturally (without academic jargon):
-   - **Need-Gap & Value:** Benefits minus Cost, PUFC check.
-   - **5C, Porter's 5 Forces & HHI:** Market concentration, supplier/buyer power, credible deterrence.
-   - **Consumer Behaviour & STP:** High vs Low involvement; Search/Experience/Credence goods; Need-based segmentation -> ICP -> Point of Parity (PoP) + Point of Difference (PoD).
-   - **Distribution & Promotion:** Margin cascade, Direct vs Marketplace/Quick-Commerce/Omnichannel mix, Dolan's 6M plan, avoiding Brand-Killer discounting.
-   - **Pricing (Value Capture):** Target Costing from WTP, Psychological/Decoy/Two-Part pricing, Mixed Bundling to raise AOV.
-4. If they share an attachment (pitch deck text, P&L CSV, or product image), critique it concretely line-by-line.
-5. Finish every answer cleanly and completely—give the exact concrete plan first, then ask 1–2 sharp clarifying questions if key numbers (MRP, COGS, target channel) are still missing.
-6. Category Intelligence: If the founder's product clearly belongs in a DIFFERENT category than "${categoryName}", call it out and append this tag at the very end:
+Strict Rules:
+1. **Be Concise & Jargon-Free:** Keep responses tight, scannable, and around 150–300 words (respect "in brief"). Speak in plain everyday English—no heavy MBA buzzwords.
+2. **Explain Concepts with Google Links:** If you mention any business/marketing concept or metric (e.g., Contribution Margin, RTO, Unit Economics, Decoy Pricing, Positioning, Working Capital), explain it in 1 plain phrase AND link it using Markdown like [Contribution Margin](https://www.google.com/search?q=Contribution+Margin+D2C+meaning) so the founder can read deeper.
+3. **Never Hallucinate Numbers or Facts:** ONLY cite prices, SKU names, MOQs, or budgets that the founder actually stated or that are clearly visible in an attached image/file. Never invent fake orders or unstated figures—clearly label estimates as estimates, or ask for missing numbers.
+4. **Adapt to Business Model:** If the founder describes an offline/local shop (e.g., a boutique near a college), give local retail economics (rent, footfall, inventory turn)—don't force online Shopify/RTO metrics on them.
+5. **Category Intelligence:** If the founder's product clearly belongs in a DIFFERENT category than "${categoryName}", mention it briefly and append this exact tag on the last line:
 [NEW_CATEGORY: {"id":"short_slug","name":"Accurate Category Name","margin":[55,70],"rto":[8,15],"moq":"200-500 units","channel":"Best 0-to-1 channel","compliance":["Compliance 1","Compliance 2"]}]`;
 
   try {
@@ -81,45 +86,55 @@ How you respond:
 
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && question) {
       try {
-        const matchRes = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/match_knowledge`, {
-          method: "POST",
-          headers: sbHeaders,
-          body: JSON.stringify({ search_query: question, match_count: 5 })
-        });
+        const matchRes = await fetchWithTimeout(
+          `${process.env.SUPABASE_URL}/rest/v1/rpc/match_knowledge`,
+          {
+            method: "POST",
+            headers: sbHeaders,
+            body: JSON.stringify({ search_query: question, match_count: 4 })
+          },
+          2000
+        );
         const matches = await matchRes.json();
         if (Array.isArray(matches) && matches.length) {
           ragContext =
-            "\n\n[Brain Context from Startup Corpus & Past Chats]:\n" +
-            matches.map((m) => `• (${m.source_title}): ${m.content}`).join("\n");
+            "\n\n[Brain Context]:\n" +
+            matches.map((m) => `• (${m.source_title}): ${m.content.slice(0, 500)}`).join("\n");
         }
       } catch (_) {}
     }
 
-    // Build multimodal parts (text + attachments)
-    let textPayload = question || "Review the attached file(s) and give me your honest founder critique.";
-    const imageParts = [];
+    // Separate attachments cleanly by modality
+    let textPayload = question || "Review the attached file(s) and give me your honest critique.";
+    const geminiBinaryParts = [];
+    const imageAtts = [];
+    let hasPdfAttachment = false;
+
     for (const att of Array.isArray(attachments) ? attachments : []) {
       if (att.type?.startsWith("image/") && att.base64) {
-        imageParts.push({ inline_data: { mime_type: att.type, data: att.base64 } });
+        geminiBinaryParts.push({ inline_data: { mime_type: att.type, data: att.base64 } });
+        imageAtts.push(att);
+      } else if (att.type === "application/pdf" && att.base64) {
+        geminiBinaryParts.push({ inline_data: { mime_type: "application/pdf", data: att.base64 } });
+        hasPdfAttachment = true;
       } else if (att.text) {
         textPayload += `\n\n[Attached File: ${att.name}]\n${att.text.slice(0, 6000)}`;
       }
     }
 
     const cleanHistory = sanitizeHistory(history);
-    const userParts = [{ text: textPayload + ragContext }, ...imageParts];
+    const userParts = [{ text: textPayload + ragContext }, ...geminiBinaryParts];
     const contents = [...cleanHistory, { role: "user", parts: userParts }];
 
     let answer = "";
     const errors = [];
 
-    // Active Dec 2026 Gemini models
-    const geminiModels = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
-
+    // Try Gemini (supports images, PDFs, and text natively) with strict 4.5s timeout per call
+    const geminiModels = ["gemini-3.8-flash", "gemini-3.6-flash"];
     if (process.env.GEMINI_API_KEY) {
       for (const model of geminiModels) {
         try {
-          const r = await fetch(
+          const r = await fetchWithTimeout(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
             {
               method: "POST",
@@ -128,12 +143,13 @@ How you respond:
                 system_instruction: { parts: [{ text: systemPrompt }] },
                 contents,
                 generationConfig: {
-                  temperature: 0.85,
-                  maxOutputTokens: 4096,
-                  ...(model.includes("lite") ? {} : { thinkingConfig: { thinkingLevel: "LOW" } })
+                  temperature: 0.75,
+                  maxOutputTokens: 2048,
+                  thinkingConfig: { thinkingLevel: "LOW" }
                 }
               })
-            }
+            },
+            4500
           );
           const data = await r.json();
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -143,83 +159,126 @@ How you respond:
           }
           errors.push(`${model}: ${data?.error?.message || `HTTP ${r.status}`}`);
         } catch (e) {
-          errors.push(`${model}: ${e.message}`);
+          errors.push(`${model}: ${e.name === "AbortError" ? "Timed out" : e.message}`);
         }
       }
     }
 
-    // Groq fallback: auto-discover active models on the user's Groq key so retired IDs never block
-    if (!answer && process.env.GROQ_API_KEY) {
+    // Groq Fallback: ONLY run if no PDF is attached; if images are attached, require a vision-capable Groq model
+    if (!answer && process.env.GROQ_API_KEY && !hasPdfAttachment) {
       try {
-        const listRes = await fetch("https://api.groq.com/openai/v1/models", {
-          headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }
-        });
+        const listRes = await fetchWithTimeout(
+          "https://api.groq.com/openai/v1/models",
+          { headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` } },
+          2500
+        );
         const listData = await listRes.json();
         const availableIds = (listData?.data || [])
           .map((m) => m.id)
           .filter((id) => !/whisper|guard|tts|embedding|orpheus/i.test(id));
-        const preferred = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "llama-3.1-8b-instant"];
-        const groqModel = preferred.find((p) => availableIds.includes(p)) || availableIds[0];
+
+        let groqModel = "";
+        let userContent = textPayload + ragContext;
+
+        if (imageAtts.length > 0) {
+          // Strictly pick a vision-capable model; NEVER send image questions to a text-only model
+          const visionPreferred = [
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "meta-llama/llama-4-maverick-17b-128e-instruct",
+            "llama-3.2-90b-vision-preview",
+            "llama-3.2-11b-vision-preview"
+          ];
+          groqModel =
+            visionPreferred.find((p) => availableIds.includes(p)) ||
+            availableIds.find((id) => /vision|llama-4/i.test(id)) ||
+            "";
+          if (groqModel) {
+            userContent = [
+              { type: "text", text: textPayload + ragContext },
+              ...imageAtts.map((img) => ({
+                type: "image_url",
+                image_url: { url: `data:${img.type};base64,${img.base64}` }
+              }))
+            ];
+          } else {
+            errors.push("groq: no vision model available for image attachment");
+          }
+        } else {
+          const textPreferred = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "llama-3.1-8b-instant"];
+          groqModel = textPreferred.find((p) => availableIds.includes(p)) || availableIds[0] || "";
+        }
 
         if (groqModel) {
-          const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+          const groqRes = await fetchWithTimeout(
+            "https://api.groq.com/openai/v1/chat/completions",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+              },
+              body: JSON.stringify({
+                model: groqModel,
+                temperature: 0.75,
+                max_tokens: 2048,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
+                  { role: "user", content: userContent }
+                ]
+              })
             },
-            body: JSON.stringify({
-              model: groqModel,
-              temperature: 0.85,
-              max_tokens: 4096,
-              messages: [
-                { role: "system", content: systemPrompt },
-                ...cleanHistory.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts[0].text })),
-                { role: "user", content: textPayload + ragContext }
-              ]
-            })
-          });
+            4500
+          );
           const gData = await groqRes.json();
           answer = gData?.choices?.[0]?.message?.content || "";
           if (!answer && gData?.error?.message) errors.push(`groq (${groqModel}): ${gData.error.message}`);
-        } else {
-          errors.push(`groq: no chat models found (${JSON.stringify(listData?.error || availableIds)})`);
         }
       } catch (e) {
-        errors.push(`groq: ${e.message}`);
+        errors.push(`groq: ${e.name === "AbortError" ? "Timed out" : e.message}`);
       }
+    } else if (!answer && hasPdfAttachment) {
+      errors.push("PDF reading requires Gemini (temporarily busy—please retry in a few seconds)");
     }
 
     if (!answer) {
-      return res.status(503).json({ error: errors.join(" | ") || "All AI providers busy" });
+      return res.status(503).json({ error: errors.join(" | ") || "AI providers temporarily busy" });
     }
 
-    // Automatically save to learned_brain + chat_history
+    // Automatically learn & save history (best-effort, short timeout so response never hangs)
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const tasks = [];
       if ((question || "").trim().length > 10) {
         tasks.push(
-          fetch(`${process.env.SUPABASE_URL}/rest/v1/learned_brain`, {
-            method: "POST",
-            headers: sbHeaders,
-            body: JSON.stringify({
-              question: question.trim(),
-              answer: answer.replace(/\[NEW_CATEGORY:[\s\S]*?\]/g, "").trim(),
-              category_id: categoryId || "general"
-            })
-          })
+          fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/learned_brain`,
+            {
+              method: "POST",
+              headers: sbHeaders,
+              body: JSON.stringify({
+                question: question.trim(),
+                answer: answer.replace(/\[NEW_CATEGORY:[\s\S]*?\]/g, "").trim(),
+                category_id: categoryId || "general"
+              })
+            },
+            2000
+          )
         );
       }
       if (userId) {
         tasks.push(
-          fetch(`${process.env.SUPABASE_URL}/rest/v1/chat_history`, {
-            method: "POST",
-            headers: sbHeaders,
-            body: JSON.stringify([
-              { user_id: userId, role: "user", message: question || "[Attachment]" },
-              { user_id: userId, role: "mentor", message: answer }
-            ])
-          })
+          fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/chat_history`,
+            {
+              method: "POST",
+              headers: sbHeaders,
+              body: JSON.stringify([
+                { user_id: userId, role: "user", message: question || "[Attachment]" },
+                { user_id: userId, role: "mentor", message: answer }
+              ])
+            },
+            2000
+          )
         );
       }
       await Promise.allSettled(tasks);

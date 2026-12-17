@@ -226,6 +226,12 @@ select:focus, input:focus, textarea:focus {
   color: var(--green);
 }
 .chat-msg.user small { color: var(--blue); }
+.mentor-link {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mentor-link:hover { color: var(--orange); }
 
 .starter-chips {
   display: flex;
