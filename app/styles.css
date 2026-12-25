@@ -674,9 +674,11 @@ select:focus, input:focus, textarea:focus {
 
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0;
+  height: 100vh; height: 100dvh;
   width: min(460px, 100vw); background: var(--bg);
   border-left: 1px solid var(--border); z-index: 90;
   display: flex; flex-direction: column;
+  overflow: hidden;
 }
 .drawer-header {
   display: flex; justify-content: space-between; align-items: center;
@@ -690,8 +692,18 @@ select:focus, input:focus, textarea:focus {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.drawer-body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
 .drawer-cat-bar { display: flex; flex-direction: column; gap: 0.35rem; }
+.drawer-cat-bar select { width: 100%; min-width: 0; }
 .drawer-cat-bar label {
   font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
 }
@@ -730,11 +742,17 @@ select:focus, input:focus, textarea:focus {
 }
 .compliance-box ul { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--ink-soft); }
 
-.econ-form { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 0.75rem; }
-.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+.econ-form { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.75rem; }
+.input-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
 .input-row label {
+  min-width: 0;
   display: flex; flex-direction: column; gap: 0.25rem;
   font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+}
+.input-row input, .input-row select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 .econ-results {
   display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;
