@@ -103,6 +103,17 @@ async function run() {
         content
       }));
       if (rows.length) {
+        // Delete previous chunks for this playbook so re-running ingest.mjs never creates duplicates
+        await fetch(
+          `${process.env.SUPABASE_URL}/rest/v1/knowledge_chunks?source_url=eq.${encodeURIComponent(`local://knowledge-brain/${file}`)}`,
+          {
+            method: "DELETE",
+            headers: {
+              apikey: process.env.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`
+            }
+          }
+        );
         const sbRes = await fetch(`${process.env.SUPABASE_URL}/rest/v1/knowledge_chunks`, {
           method: "POST",
           headers: {

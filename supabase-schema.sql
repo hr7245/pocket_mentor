@@ -81,6 +81,8 @@ drop policy if exists "Public read corpus" on knowledge_chunks;
 create policy "Public read corpus" on knowledge_chunks for select using (true);
 drop policy if exists "Allow corpus ingestion" on knowledge_chunks;
 create policy "Allow corpus ingestion" on knowledge_chunks for insert with check (true);
+drop policy if exists "Allow corpus refresh" on knowledge_chunks;
+create policy "Allow corpus refresh" on knowledge_chunks for delete using (true);
 
 -- 5. Category-Aware OR Full-Text Search across knowledge_chunks AND approved learned_brain
 drop function if exists match_knowledge(text, integer);
