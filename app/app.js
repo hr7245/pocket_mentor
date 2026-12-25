@@ -504,6 +504,90 @@ function updateTriesPill() {
   }
 }
 
+const CATEGORY_CHIPS = {
+  beauty_skincare: [
+    { label: "Skincare GTM on ₹3L", prompt: "Build a 0-to-1 GTM plan for a skincare brand with ₹3L budget without burning money on Meta ads." },
+    { label: "Unit economics & RTO math", prompt: "Break down the unit economics for a ₹499 face wash with ₹95 COGS and 15% RTO." },
+    { label: "Pricing & bundle strategy", prompt: "How should I price single skincare SKUs vs a 3-step routine bundle to maximize AOV?" },
+    { label: "D2C vs Nykaa/Amazon mix", prompt: "What should my Day 1 channel mix be between my own Shopify store, Amazon, and Nykaa?" }
+  ],
+  food_beverage: [
+    { label: "Food brand GTM & sampling", prompt: "How do I launch a packaged snack/beverage brand from 0 to 500 orders using local sampling?" },
+    { label: "Shelf-life & margin math", prompt: "What gross margin and COGS % do I need in packaged food to survive shipping and distributor margins?" },
+    { label: "Quick-commerce vs D2C", prompt: "Should I launch on Blinkit/Zepto from Month 1 or build direct D2C repeat orders first?" },
+    { label: "Cut FSSAI & packaging traps", prompt: "What are the biggest compliance and packaging mistakes first-time food founders make?" }
+  ],
+  restaurants_qsr: [
+    { label: "QSR site & footfall GTM", prompt: "How do I validate location, footfall, and daily covers before signing a QSR lease?" },
+    { label: "Food cost & payback math", prompt: "Break down QSR unit economics: target food cost %, rent-to-revenue ratio, and payback period." },
+    { label: "Menu pricing & combos", prompt: "How do I use decoy pricing and combo meals to increase average ticket size in my restaurant?" },
+    { label: "Dine-in vs Swiggy/Zomato", prompt: "How do I balance dine-in margins against 25-30% Swiggy/Zomato aggregator commissions?" }
+  ],
+  manufacturing_b2b: [
+    { label: "First 10 B2B anchor clients", prompt: "How do I land my first 10 B2B buyers for a new manufacturing unit without a big sales team?" },
+    { label: "Working capital & credit", prompt: "How do I manage 45-60 day buyer credit terms without running out of working capital?" },
+    { label: "B2B pricing & volume tiers", prompt: "How should I structure MOQ-based quantity pricing for distributors vs direct bulk buyers?" },
+    { label: "Direct vs distributor mix", prompt: "Should I sell direct to institutional buyers or build a regional super-stockist network?" }
+  ],
+  apparel_fashion: [
+    { label: "Apparel GTM without dead stock", prompt: "How do I launch an apparel brand with 3-5 hero SKUs without locking cash in unsold sizes?" },
+    { label: "Fix 25% RTO & returns", prompt: "My apparel brand has 25% RTO and size returns. How do I fix unit economics and COD losses?" },
+    { label: "Pricing & perceived value", prompt: "How do I position and price everyday fashion above fast-fashion clones without discounting?" },
+    { label: "Own store vs Myntra/Ajio", prompt: "What channel mix works best for a bootstrapped fashion brand: Shopify, Instagram, or Myntra?" }
+  ],
+  offline_retail: [
+    { label: "Hyperlocal store GTM", prompt: "How do I drive daily footfall to a new neighborhood boutique without spending on digital ads?" },
+    { label: "Rent-to-revenue math", prompt: "What should my rent, staff cost, and inventory turn be for a profitable offline retail store?" },
+    { label: "In-store bundling & anchor", prompt: "How do I use anchor products and planogramming to increase basket size in my store?" },
+    { label: "Offline + WhatsApp omnichannel", prompt: "How do I turn walk-in store buyers into repeat WhatsApp/online customers?" }
+  ],
+  home_lifestyle: [
+    { label: "Lifestyle GTM via UGC", prompt: "How do I use aesthetic unboxing and micro-creators to get my first 200 home/lifestyle orders?" },
+    { label: "Breakage & shipping math", prompt: "How do I price fragile home/kitchen products to absorb volumetric shipping and transit damage?" },
+    { label: "Psychological & bundle pricing", prompt: "How do I bundle low-ticket home items to cross the free-shipping AOV threshold?" },
+    { label: "D2C vs Amazon/Pepperfry", prompt: "How do I split inventory between my own website and marketplaces like Amazon?" }
+  ],
+  supplements_wellness: [
+    { label: "Credence-good GTM plan", prompt: "Supplements require high trust. How do I build credibility and get my first 100 buyers?" },
+    { label: "CAC payback & retention", prompt: "How do I structure 30/60-day replenishment so my supplement CAC pays back on order 1 or 2?" },
+    { label: "Subscription & tier pricing", prompt: "Should I price with a 1-month trial pack and 3-month value pack? Show the math." },
+    { label: "Avoid ASCI/FSSAI claim bans", prompt: "What marketing claims and compliance rules get wellness brands penalized in India?" }
+  ],
+  pet_care: [
+    { label: "Pet community GTM", prompt: "How do I tap into pet-parent communities and vets for zero-budget customer acquisition?" },
+    { label: "Repeat purchase unit math", prompt: "Break down the unit economics and 90-day LTV for a consumable pet care brand." },
+    { label: "Starter kit & refill pricing", prompt: "How do I use two-part pricing or starter kits to lock in repeat pet treat/supply orders?" },
+    { label: "D2C vs vet/pet-shop mix", prompt: "Should I focus on online D2C or partner with local pet clinics and grooming parlors?" }
+  ],
+  gadgets_electronics: [
+    { label: "Gadget launch & demo GTM", prompt: "How do I launch a consumer gadget using YouTube Shorts and problem-solving demos?" },
+    { label: "Warranty & return buffer", prompt: "How much margin buffer do I need for 10-18% returns, warranty replacements, and BIS/CE?" },
+    { label: "Skimming vs penetration price", prompt: "Should I launch my new gadget with price skimming or penetration pricing?" },
+    { label: "Amazon vs D2C channel mix", prompt: "For consumer electronics, how do I prevent price wars between Amazon and my own site?" }
+  ],
+  services_agencies: [
+    { label: "Service GTM & first 10 clients", prompt: "How do I land my first 10 paying service/agency clients without paid ads?" },
+    { label: "Control delivery variability", prompt: "How do I build SOPs so my service quality stays consistent as I hire junior staff?" },
+    { label: "Retainer vs value pricing", prompt: "How do I move from hourly/cost-plus billing to value-based retainers?" },
+    { label: "Inbound vs outbound mix", prompt: "What is the highest-ROI channel mix for a lean B2B/local service business?" }
+  ],
+  saas_digital: [
+    { label: "SaaS 0-to-10 paying pilots", prompt: "How do I validate and close my first 10 paying SaaS customers before writing heavy code?" },
+    { label: "CAC payback & churn math", prompt: "What churn rate and CAC payback period do I need for a bootstrapped SaaS to stay healthy?" },
+    { label: "3-tier & decoy pricing", prompt: "How do I design a 3-tier SaaS pricing page using decoy pricing to push the middle plan?" },
+    { label: "PLG vs founder outbound", prompt: "Should I focus on product-led self-serve signups or direct founder-led outbound?" }
+  ]
+};
+
+function renderStarterChips() {
+  const box = document.getElementById("starterChips");
+  if (!box) return;
+  const chips = CATEGORY_CHIPS[currentCat.id] || CATEGORY_CHIPS.beauty_skincare;
+  box.innerHTML = chips
+    .map((c) => `<button type="button" class="chip" data-prompt="${escapeHtml(c.prompt)}">${escapeHtml(c.label)}</button>`)
+    .join("");
+}
+
 function setCategory(catId, updateActiveSession = true) {
   const found = CATEGORIES.find((c) => c.id === catId);
   if (!found) return;
@@ -518,6 +602,7 @@ function setCategory(catId, updateActiveSession = true) {
     }
   }
   renderCategory();
+  renderStarterChips();
   calcEcon();
 }
 
@@ -964,6 +1049,7 @@ if (window.innerWidth <= 768) {
 }
 loadSessions();
 initCategorySelect();
+renderStarterChips();
 renderStage();
 calcEcon();
 renderAuth();
