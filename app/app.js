@@ -445,7 +445,9 @@ function calcEcon() {
 }
 
 function renderAuth() {
-  document.getElementById("authBtn").textContent = currentUser ? `${currentUser.brand || currentUser.email}` : "Sign In";
+  document.getElementById("authBtn").textContent = currentUser ? `${currentUser.brand || currentUser.email}` : "SIGN IN";
+  const logoutBtn = document.getElementById("logoutBtn");
+  if (logoutBtn) logoutBtn.classList.toggle("hidden", !currentUser);
   updateTriesPill();
 }
 
@@ -719,6 +721,16 @@ document.getElementById("econForm").addEventListener("input", calcEcon);
 document.getElementById("toolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.remove("hidden"));
 document.getElementById("closeToolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.add("hidden"));
 document.getElementById("authBtn").addEventListener("click", () => document.getElementById("authModal").classList.remove("hidden"));
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  currentUser = null;
+  localStorage.removeItem("d2c_current_user");
+  completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+  loadSessions();
+  renderAuth();
+  renderStage();
+  renderSessions();
+  renderChat();
+});
 document.getElementById("authCancel").addEventListener("click", () => document.getElementById("authModal").classList.add("hidden"));
 
 document.getElementById("authSubmit").addEventListener("click", async () => {
