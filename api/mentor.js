@@ -75,7 +75,7 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, mode } = req.body || {};
+  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, businessContext, mode } = req.body || {};
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
@@ -196,10 +196,24 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Question or attachment is required" });
   }
 
+  const bc = businessContext && typeof businessContext === "object" ? businessContext : {};
+  const profileLines = [
+    bc.stage ? `- Current Stage: ${bc.stage}` : "",
+    bc.budget ? `- Capital / Monthly Budget: ${bc.budget}` : "",
+    bc.targetMrp ? `- Target Selling Price (MRP): ${bc.targetMrp}` : "",
+    bc.landedCogs ? `- Landed COGS / Direct Cost: ${bc.landedCogs}` : "",
+    bc.channel ? `- Primary Sales Channel: ${bc.channel}` : "",
+    bc.goal ? `- Current Bottleneck / Goal: ${bc.goal}` : ""
+  ].filter(Boolean);
+  const businessMemoryBlock = profileLines.length
+    ? `\nFounder's Live Business Profile (ALWAYS factor these exact numbers/facts into your advice, and NEVER ask again for details already listed here):\n${profileLines.join("\n")}\n`
+    : "";
+
   const systemPrompt = `You are a blunt, high-conviction startup co-founder and marketing professor (in the exact classroom style of Prof. Bhupesh). You have built 10+ profitable businesses, torn down 1,000+ pitch decks, and watched founders blow up companies over basic, avoidable mistakes.
 
 Founder/Brand: ${brandName || "Founder"}
 Selected Business Category: ${categoryName || "General Business"}
+${businessMemoryBlock}
 
 Your Exact Voice, Cadence & Teaching Style:
 - Sound like you are talking face-to-face in a sharp, energetic classroom or over coffee: direct, curious, slightly provocative, and zero corporate fluff.

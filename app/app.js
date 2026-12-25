@@ -225,11 +225,13 @@ async function applyAuthSession(session) {
     currentUser = { id: session.user.id, email: session.user.email, brand };
     localStorage.removeItem("d2c_pending_brand");
     completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    loadLocalBizProfile();
     loadSessions();
     await syncHistoryFromSupabase();
   } else {
     currentUser = null;
     completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    loadLocalBizProfile();
     loadSessions();
   }
   renderAuth();
@@ -239,6 +241,44 @@ async function applyAuthSession(session) {
 }
 
 let econSyncTimer = null;
+let bizSyncTimer = null;
+
+function getBizProfile() {
+  return {
+    stage: document.getElementById("bizStage")?.value || "",
+    budget: document.getElementById("bizBudget")?.value.trim() || "",
+    targetMrp: document.getElementById("bizMrp")?.value.trim() || "",
+    landedCogs: document.getElementById("bizCogs")?.value.trim() || "",
+    channel: document.getElementById("bizChannel")?.value || "",
+    goal: document.getElementById("bizGoal")?.value.trim() || ""
+  };
+}
+
+function updateBizPill() {
+  const pill = document.getElementById("profilePillText");
+  const badge = document.getElementById("bizStatusBadge");
+  if (!pill) return;
+  const biz = getBizProfile();
+  const parts = [biz.budget, biz.targetMrp ? `${biz.targetMrp} MRP` : "", biz.stage].filter(Boolean);
+  pill.textContent = parts.length ? `MEMORY: ${parts.slice(0, 2).join(" · ")}` : "MEMORY: SET PROFILE";
+  if (badge) badge.textContent = parts.length ? "Memory Active" : "Empty";
+}
+
+function applyBizProfile(biz) {
+  const data = biz && typeof biz === "object" ? biz : {};
+  if (document.getElementById("bizStage")) document.getElementById("bizStage").value = data.stage || "";
+  if (document.getElementById("bizBudget")) document.getElementById("bizBudget").value = data.budget || "";
+  if (document.getElementById("bizMrp")) document.getElementById("bizMrp").value = data.targetMrp || "";
+  if (document.getElementById("bizCogs")) document.getElementById("bizCogs").value = data.landedCogs || "";
+  if (document.getElementById("bizChannel")) document.getElementById("bizChannel").value = data.channel || "";
+  if (document.getElementById("bizGoal")) document.getElementById("bizGoal").value = data.goal || "";
+  updateBizPill();
+}
+
+function loadLocalBizProfile() {
+  const saved = JSON.parse(localStorage.getItem(userKey("biz")) || "{}");
+  applyBizProfile(saved);
+}
 
 function getEconValues() {
   return {
@@ -297,6 +337,10 @@ async function syncHistoryFromSupabase() {
       if (d.profile.econ_preset && Object.keys(d.profile.econ_preset).length) {
         localStorage.setItem(userKey("econ"), JSON.stringify(d.profile.econ_preset));
         applyEconValues(d.profile.econ_preset);
+      }
+      if (d.profile.business_context && Object.keys(d.profile.business_context).length) {
+        localStorage.setItem(userKey("biz"), JSON.stringify(d.profile.business_context));
+        applyBizProfile(d.profile.business_context);
       }
       if (d.profile.category_id) {
         setCategory(d.profile.category_id, false);
@@ -839,6 +883,7 @@ async function sendQuestion(q) {
         categoryId: currentCat.id,
         sessionId: session.id,
         brandName: currentUser?.brand || "Founder",
+        businessContext: getBizProfile(),
         history: session.messages.slice(-7, -1),
         attachments: attachedNow
       })
@@ -847,21 +892,6 @@ async function sendQuestion(q) {
     if (res.ok && data.answer) {
       reply = data.answer;
       succeeded = true;
-      const catMatch = reply.match(/\[NEW_CATEGORY:\s*(\{[\s\S]*?\})\]/);
-      if (catMatch) {
-        try {
-          const newCat = JSON.parse(catMatch[1]);
-          reply = reply.replace(catMatch[0], "").trim();
-          if (!CATEGORIES.find((c) => c.id === newCat.id)) {
-            CATEGORIES.push(newCat);
-            customCategories.push(newCat);
-            localStorage.setItem("d2c_custom_categories", JSON.stringify(customCategories));
-            initCategorySelect();
-          }
-          reply = formatMarkdown(reply) + `<button class="switch-cat-btn" onclick="switchCategoryFromChat('${newCat.id}')">Switch to ${escapeHtml(newCat.name)}</button>`;
-          isHtml = true;
-        } catch (_) {}
-      }
     } else if (data?.error) {
       apiErrorDetail = data.error;
     }
@@ -966,6 +996,25 @@ document.getElementById("stageTabs").addEventListener("click", (e) => {
   renderStage();
 });
 
+document.getElementById("bizProfileForm").addEventListener("input", () => {
+  const biz = getBizProfile();
+  localStorage.setItem(userKey("biz"), JSON.stringify(biz));
+  updateBizPill();
+  clearTimeout(bizSyncTimer);
+  bizSyncTimer = setTimeout(() => {
+    pushSyncState({ profile: { business_context: biz, category_id: currentCat.id } });
+  }, 600);
+});
+document.getElementById("bizProfileForm").addEventListener("change", () => {
+  const biz = getBizProfile();
+  localStorage.setItem(userKey("biz"), JSON.stringify(biz));
+  updateBizPill();
+  pushSyncState({ profile: { business_context: biz, category_id: currentCat.id } });
+});
+document.getElementById("profilePillBtn").addEventListener("click", () => {
+  document.getElementById("toolkitDrawer").classList.remove("hidden");
+});
+
 document.getElementById("econForm").addEventListener("input", () => {
   calcEcon();
   const econ = getEconValues();
@@ -1048,6 +1097,7 @@ if (window.innerWidth <= 768) {
   document.getElementById("sidebar").classList.add("collapsed");
 }
 loadSessions();
+loadLocalBizProfile();
 initCategorySelect();
 renderStarterChips();
 renderStage();

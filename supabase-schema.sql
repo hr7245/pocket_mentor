@@ -10,8 +10,10 @@ create table profiles (
   category_id text default 'beauty_skincare',
   completed_stages jsonb default '{}'::jsonb,
   econ_preset jsonb default '{}'::jsonb,
+  business_context jsonb default '{}'::jsonb,
   created_at timestamp with time zone default timezone('utc'::text, now())
 );
+alter table profiles add column if not exists business_context jsonb default '{}'::jsonb;
 alter table profiles enable row level security;
 create policy "Users can view own profile" on profiles for select using (auth.uid() = id);
 create policy "Users can insert own profile" on profiles for insert with check (auth.uid() = id);

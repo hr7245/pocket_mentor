@@ -53,6 +53,9 @@
           <select id="categorySelect" class="cat-pill" aria-label="Business Category"></select>
         </div>
         <div class="topbar-right">
+          <button type="button" id="profilePillBtn" class="ghost-btn" title="Edit Business Profile Memory">
+            <span id="profilePillText">MEMORY: SET PROFILE</span>
+          </button>
           <span class="tries-pill" id="triesPill">5 FREE TRIES LEFT</span>
           <button type="button" id="downloadChatBtn" class="ghost-btn" title="Download conversation">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -122,6 +125,53 @@
         <label for="drawerCategorySelect">Active Business Category</label>
         <select id="drawerCategorySelect"></select>
       </div>
+
+      <!-- Business Profile Memory (Injected into every mentor chat) -->
+      <section class="card" id="bizProfileCard">
+        <div class="card-header">
+          <h3>Business Profile Memory</h3>
+          <span class="badge good" id="bizStatusBadge">Auto-Injected</span>
+        </div>
+        <form id="bizProfileForm" class="econ-form">
+          <div class="input-row">
+            <label>Stage
+              <select id="bizStage">
+                <option value="">Select stage</option>
+                <option value="Idea / Pre-Launch">Idea / Pre-Launch</option>
+                <option value="Waiting for Samples / Setup">Waiting for Samples / Setup</option>
+                <option value="0 to 100 Orders">0 to 100 Orders</option>
+                <option value="100+ Orders / Scaling">100+ Orders / Scaling</option>
+              </select>
+            </label>
+            <label>Budget / Runway
+              <input type="text" id="bizBudget" placeholder="e.g., ₹3L or ₹25L" />
+            </label>
+          </div>
+          <div class="input-row">
+            <label>Target Price (MRP)
+              <input type="text" id="bizMrp" placeholder="e.g., ₹599" />
+            </label>
+            <label>Landed COGS / Cost
+              <input type="text" id="bizCogs" placeholder="e.g., ₹120" />
+            </label>
+          </div>
+          <div class="input-row">
+            <label>Primary Channel
+              <select id="bizChannel">
+                <option value="">Select channel</option>
+                <option value="Direct D2C Website">Direct D2C Website</option>
+                <option value="Marketplaces / Quick-Commerce">Marketplaces / Quick-Commerce</option>
+                <option value="Offline / Local Retail">Offline / Local Retail</option>
+                <option value="B2B / Direct Sales">B2B / Direct Sales</option>
+              </select>
+            </label>
+            <label>Current Goal / Blocker
+              <input type="text" id="bizGoal" placeholder="e.g., First 50 orders" />
+            </label>
+          </div>
+        </form>
+      </section>
+
       <section class="card">
         <div class="card-header">
           <h3 id="catTitle">Category Benchmarks</h3>

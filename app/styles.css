@@ -740,6 +740,7 @@ select:focus, input:focus, textarea:focus {
     font-size: 0.64rem;
     padding: 0.28rem 0.45rem;
   }
+  #profilePillBtn { display: none; }
   .ghost-btn {
     padding: 0.4rem 0.55rem;
     font-size: 0.68rem;
