@@ -460,7 +460,6 @@ function renderChat() {
     const name = currentUser?.brand || "Founder";
     box.innerHTML = `
       <div class="welcome-hero">
-        <span class="welcome-badge">Bhupesh GTM Brain + 10x Operator Playbook</span>
         <h2>Hey ${escapeHtml(name)}, what are we building?</h2>
         <p>Tell me your business idea, budget, or problem in plain words. No corporate jargon from me, just straight math, real customer strategy, and your cleanest path from 0 to 1.</p>
       </div>`;

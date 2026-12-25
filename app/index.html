@@ -6,36 +6,36 @@
   <title>Pocket Mentor | 0 to 1 Co-Founder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="aurora-bg" aria-hidden="true">
-    <div class="aurora-blob purple"></div>
-    <div class="aurora-blob blue"></div>
-    <div class="aurora-blob green"></div>
-  </div>
-
   <div class="app-shell">
-    <!-- Left Chat History Sidebar (Gemini / ChatGPT style) -->
+    <!-- Left Chat History Sidebar -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
         <div class="brand">
-          <span class="logo">✦</span>
+          <svg class="swiss-dots" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+            <circle cx="4.5" cy="4.5" r="2.3"/><circle cx="13.5" cy="4.5" r="2.3"/>
+            <circle cx="4.5" cy="13.5" r="2.3"/><circle cx="13.5" cy="13.5" r="2.3"/>
+          </svg>
           <span class="brand-name">Pocket Mentor</span>
         </div>
         <button id="closeSidebarBtn" type="button" class="icon-btn mobile-only" aria-label="Close sidebar">✕</button>
       </div>
 
       <button id="newChatBtn" type="button" class="new-chat-btn">
-        <span>+</span> New Chat
+        <span>+</span> NEW CHAT
       </button>
 
-      <div class="sidebar-section-label">Recent Sessions</div>
+      <div class="sidebar-section-label">RECENT SESSIONS</div>
       <div id="sessionList" class="session-list"></div>
 
       <div class="sidebar-footer">
-        <button id="toolkitBtn" type="button" class="sidebar-action-btn">TOOLKIT &amp; UNIT MATH</button>
+        <button id="toolkitBtn" type="button" class="sidebar-action-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          TOOLKIT &amp; UNIT MATH
+        </button>
         <div class="auth-row">
           <button id="authBtn" type="button" class="sidebar-auth-btn">SIGN IN</button>
           <button id="logoutBtn" type="button" class="logout-btn hidden" title="Log out">LOGOUT</button>
@@ -47,12 +47,17 @@
     <div class="main-panel">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="openSidebarBtn" type="button" class="icon-btn" aria-label="Toggle history">☰</button>
+          <button id="openSidebarBtn" type="button" class="icon-btn" aria-label="Toggle history">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
           <select id="categorySelect" class="cat-pill" aria-label="Business Category"></select>
         </div>
         <div class="topbar-right">
-          <span class="tries-pill" id="triesPill">5 free tries left</span>
-          <button type="button" id="downloadChatBtn" class="ghost-btn" title="Download conversation">Export</button>
+          <span class="tries-pill" id="triesPill">5 FREE TRIES LEFT</span>
+          <button type="button" id="downloadChatBtn" class="ghost-btn" title="Download conversation">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            EXPORT
+          </button>
         </div>
       </header>
 
