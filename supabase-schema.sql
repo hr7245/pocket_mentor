@@ -11,12 +11,14 @@ create table profiles (
   completed_stages jsonb default '{}'::jsonb,
   econ_preset jsonb default '{}'::jsonb,
   business_context jsonb default '{}'::jsonb,
+  weekly_metrics jsonb default '[]'::jsonb,
   plan text default 'free',
   queries_used int default 0,
   query_limit int default 15,
   created_at timestamp with time zone default timezone('utc'::text, now())
 );
 alter table profiles add column if not exists business_context jsonb default '{}'::jsonb;
+alter table profiles add column if not exists weekly_metrics jsonb default '[]'::jsonb;
 alter table profiles add column if not exists plan text default 'free';
 alter table profiles add column if not exists queries_used int default 0;
 alter table profiles add column if not exists query_limit int default 15;

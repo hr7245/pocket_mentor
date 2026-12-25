@@ -792,6 +792,23 @@ select:focus, input:focus, textarea:focus {
 .task-item.done { opacity: 0.5; text-decoration: line-through; }
 .progress-text { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink); font-weight: 700; }
 
+.weekly-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.weekly-row label {
+  min-width: 0; display: flex; flex-direction: column; gap: 0.25rem;
+  font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+}
+.weekly-row input { width: 100%; min-width: 0; }
+.full-center { text-align: center; justify-content: center; font-weight: 600; }
+.weekly-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.65rem; }
+.weekly-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;
+  background: var(--white); border: 1px solid var(--border); border-radius: 4px; padding: 0.45rem 0.6rem;
+  font-family: var(--font-mono); font-size: 0.72rem; font-variant-numeric: tabular-nums;
+}
+.weekly-item button { border: none; background: transparent; color: var(--muted); cursor: pointer; padding: 0 0.2rem; }
+.weekly-item button:hover { color: var(--accent-red); }
+.deliverables-grid { display: flex; flex-direction: column; gap: 0.45rem; }
+
 @media (max-width: 768px) {
   .sidebar { position: fixed; top: 0; bottom: 0; left: 0; }
   .sidebar.collapsed { transform: translateX(-100%); width: 268px; padding: 0.9rem; }

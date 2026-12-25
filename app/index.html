@@ -231,6 +231,36 @@
         <div class="econ-results" id="econResults"></div>
       </section>
 
+      <!-- Weekly Burn & Metrics Tracker -->
+      <section class="card" id="weeklyTrackerCard">
+        <div class="card-header">
+          <h3>Weekly Burn &amp; Metrics</h3>
+          <span class="badge" id="weeklyAlertBadge">No logs yet</span>
+        </div>
+        <form id="weeklyForm" class="econ-form">
+          <div class="weekly-row">
+            <label>Orders <input type="number" id="wkOrders" placeholder="45" min="0" required /></label>
+            <label>Cash Spent <input type="number" id="wkSpend" placeholder="18000" min="0" required /></label>
+            <label>RTO % <input type="number" id="wkRto" placeholder="14" min="0" max="100" step="0.1" required /></label>
+          </div>
+          <button type="submit" class="sidebar-action-btn full-center">+ Log This Week</button>
+        </form>
+        <div id="weeklyList" class="weekly-list"></div>
+      </section>
+
+      <!-- Exportable Founder Deliverables -->
+      <section class="card" id="deliverablesCard">
+        <div class="card-header">
+          <h3>Founder Deliverables</h3>
+          <span class="badge good">1-Click</span>
+        </div>
+        <div class="deliverables-grid">
+          <button type="button" id="exportTeardownPdfBtn" class="sidebar-action-btn">1-Page Investor Teardown (PDF)</button>
+          <button type="button" id="exportEconCsvBtn" class="sidebar-action-btn">Unit Economics &amp; Runway (CSV)</button>
+          <button type="button" id="exportLaunchPackBtn" class="sidebar-action-btn">Launch Execution Pack (.MD)</button>
+        </div>
+      </section>
+
       <section class="card">
         <div class="card-header">
           <h3>0-to-1 Checklist</h3>

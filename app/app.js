@@ -193,6 +193,7 @@ let currentCat = CATEGORIES[0];
 let currentStage = 0;
 let currentMode = "chat";
 let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+let weeklyMetrics = JSON.parse(localStorage.getItem(userKey("weekly")) || "[]");
 let sessions = [];
 let activeSessionId = null;
 let pendingAttachments = [];
@@ -226,6 +227,7 @@ async function applyAuthSession(session) {
     currentUser = { id: session.user.id, email: session.user.email, brand };
     localStorage.removeItem("d2c_pending_brand");
     completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    weeklyMetrics = JSON.parse(localStorage.getItem(userKey("weekly")) || "[]");
     loadLocalBizProfile();
     loadSessions();
     await syncHistoryFromSupabase();
@@ -233,11 +235,13 @@ async function applyAuthSession(session) {
   } else {
     currentUser = null;
     completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    weeklyMetrics = JSON.parse(localStorage.getItem(userKey("weekly")) || "[]");
     loadLocalBizProfile();
     loadSessions();
   }
   renderAuth();
   renderStage();
+  renderWeeklyMetrics();
   renderSessions();
   renderChat();
 }
@@ -280,6 +284,57 @@ function loadLocalBizProfile() {
   const saved = JSON.parse(localStorage.getItem(userKey("biz")) || "{}");
   applyBizProfile(saved);
 }
+
+function renderWeeklyMetrics() {
+  const list = document.getElementById("weeklyList");
+  const badge = document.getElementById("weeklyAlertBadge");
+  if (!list || !badge) return;
+
+  if (!weeklyMetrics.length) {
+    badge.textContent = "No logs yet";
+    badge.className = "badge";
+    list.innerHTML = "";
+    return;
+  }
+
+  // Proactive leak detection on latest vs previous week
+  badge.textContent = `${weeklyMetrics.length} wk logged`;
+  badge.className = "badge good";
+  if (weeklyMetrics.length >= 2) {
+    const prev = weeklyMetrics[weeklyMetrics.length - 2];
+    const curr = weeklyMetrics[weeklyMetrics.length - 1];
+    const rtoJump = Number(curr.rto) - Number(prev.rto);
+    const prevCpo = prev.orders > 0 ? prev.cashSpent / prev.orders : 0;
+    const currCpo = curr.orders > 0 ? curr.cashSpent / curr.orders : 0;
+    if (rtoJump >= 3) {
+      badge.textContent = `RTO +${rtoJump.toFixed(1)}% Spike`;
+      badge.className = "badge bad";
+    } else if (prevCpo > 0 && currCpo > prevCpo * 1.25) {
+      badge.textContent = "Spend/Order +25%";
+      badge.className = "badge warn";
+    }
+  }
+
+  list.innerHTML = [...weeklyMetrics]
+    .reverse()
+    .slice(0, 6)
+    .map((w, revIdx) => {
+      const idx = weeklyMetrics.length - 1 - revIdx;
+      const cpo = w.orders > 0 ? Math.round(w.cashSpent / w.orders) : 0;
+      return `<div class="weekly-item">
+        <span>${w.date} · ${w.orders} ord · ₹${w.cashSpent} (₹${cpo}/ord) · ${w.rto}% RTO</span>
+        <button type="button" onclick="deleteWeeklyLog(${idx})" title="Remove">✕</button>
+      </div>`;
+    })
+    .join("");
+}
+
+window.deleteWeeklyLog = (idx) => {
+  weeklyMetrics.splice(idx, 1);
+  localStorage.setItem(userKey("weekly"), JSON.stringify(weeklyMetrics));
+  pushSyncState({ profile: { weekly_metrics: weeklyMetrics } });
+  renderWeeklyMetrics();
+};
 
 function getEconValues() {
   return {
@@ -342,6 +397,11 @@ async function syncHistoryFromSupabase() {
       if (d.profile.business_context && Object.keys(d.profile.business_context).length) {
         localStorage.setItem(userKey("biz"), JSON.stringify(d.profile.business_context));
         applyBizProfile(d.profile.business_context);
+      }
+      if (Array.isArray(d.profile.weekly_metrics)) {
+        weeklyMetrics = d.profile.weekly_metrics;
+        localStorage.setItem(userKey("weekly"), JSON.stringify(weeklyMetrics));
+        renderWeeklyMetrics();
       }
       if (d.profile.plan) {
         updateTriesPill({
@@ -929,6 +989,7 @@ async function sendQuestion(q) {
         businessContext: getBizProfile(),
         actionMode: currentMode,
         econPreset: getEconValues(),
+        weeklyMetrics: weeklyMetrics.slice(-4),
         history: session.messages.slice(-7, -1),
         attachments: attachedNow
       })
@@ -1132,6 +1193,152 @@ document.getElementById("stageTabs").addEventListener("click", (e) => {
   renderStage();
 });
 
+document.getElementById("weeklyForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const orders = Number(document.getElementById("wkOrders").value || 0);
+  const cashSpent = Number(document.getElementById("wkSpend").value || 0);
+  const rto = Number(document.getElementById("wkRto").value || 0);
+  const date = new Date().toISOString().slice(0, 10);
+  weeklyMetrics.push({ date, orders, cashSpent, rto });
+  localStorage.setItem(userKey("weekly"), JSON.stringify(weeklyMetrics));
+  pushSyncState({ profile: { weekly_metrics: weeklyMetrics } });
+  e.target.reset();
+  renderWeeklyMetrics();
+});
+
+function getComputedEcon() {
+  const ec = getEconValues();
+  const price = Number(ec.price) || 0;
+  const cogs = Number(ec.cogs) || 0;
+  const shipping = Number(ec.shipping) || 0;
+  const rtoPct = (Number(ec.rto) || 0) / 100;
+  const gwPct = (Number(ec.gateway) || 0) / 100;
+  const cpp = Number(ec.cpp) || 0;
+  const grossMargin = price > 0 ? ((price - cogs) / price) * 100 : 0;
+  const cm1 = price - cogs - shipping - price * gwPct;
+  const trueCac = rtoPct < 1 ? cpp / (1 - rtoPct) : cpp;
+  const netProfit = cm1 - trueCac;
+  const breakEvenRoas = cm1 > 0 ? price / cm1 : 0;
+  return { price, cogs, shipping, rto: Number(ec.rto) || 0, gateway: Number(ec.gateway) || 0, cpp, grossMargin, cm1, trueCac, netProfit, breakEvenRoas };
+}
+
+document.getElementById("exportEconCsvBtn").addEventListener("click", () => {
+  const e = getComputedEcon();
+  const biz = getBizProfile();
+  const rows = [
+    ["Pocket Mentor - Unit Economics & Runway Sheet", ""],
+    ["Brand", currentUser?.brand || "Founder"],
+    ["Category", currentCat.name],
+    ["Stage", biz.stage || "Not set"],
+    ["Budget / Runway", biz.budget || "Not set"],
+    ["", ""],
+    ["Metric", "Value"],
+    ["Selling Price (Excl. Tax)", e.price],
+    ["Landed COGS", e.cogs],
+    ["Shipping / Ops Cost", e.shipping],
+    ["RTO / Wastage (%)", e.rto],
+    ["Gateway Fee (%)", e.gateway],
+    ["Gross Margin (%)", e.grossMargin.toFixed(1)],
+    ["CM1 (Before Ads)", e.cm1.toFixed(2)],
+    ["True CAC (After RTO)", e.trueCac.toFixed(2)],
+    ["Net Profit per Order", e.netProfit.toFixed(2)],
+    ["Break-Even ROAS", e.breakEvenRoas.toFixed(2) + "x"],
+    ["", ""],
+    ["Scale Scenario (Orders/Mo)", "Gross Revenue", "Net Profit (Post-Ads)", "Capital Locked in COGS"],
+    ...[100, 300, 500, 1000].map((n) => [n, (n * e.price).toFixed(0), (n * e.netProfit).toFixed(0), (n * e.cogs).toFixed(0)])
+  ];
+  if (weeklyMetrics.length) {
+    rows.push(["", ""], ["Weekly Date", "Orders", "Cash Spent", "RTO %"]);
+    weeklyMetrics.forEach((w) => rows.push([w.date, w.orders, w.cashSpent, w.rto]));
+  }
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `unit-economics-${currentCat.id}.csv`;
+  a.click();
+});
+
+document.getElementById("exportLaunchPackBtn").addEventListener("click", () => {
+  const biz = getBizProfile();
+  const e = getComputedEcon();
+  const brand = currentUser?.brand || "[Your Brand Name]";
+  const md = `# ${brand} — 0-to-1 Launch Execution Pack (${currentCat.name})
+
+## 1. Low-MOQ Supplier Negotiation Email
+Subject: Pilot Production Inquiry (200-300 Units) — ${brand}
+
+Hi [Supplier Name],
+We are launching ${brand} in the ${currentCat.name} space with a lean first batch. Instead of spreading across 10 SKUs, we are focusing all volume on 1-2 hero SKUs targeting a landed COGS around ${biz.landedCogs || e.cogs}.
+To make this a no-brainer for your floor:
+1. We will pay 100% of raw material cost upfront, with labor settled on dispatch.
+2. We want a 200-300 unit test batch first; once this sells out in 30-45 days, our reorder batch is 1,000+ units.
+Please share sample lead time and pricing for 200 / 500 units.
+
+---
+
+## 2. WhatsApp COD Confirmation & Prepaid Nudge Script
+"Hey {{Customer_Name}}! Thanks for ordering from ${brand}. Quick check before we dispatch your Cash on Delivery order (#{{Order_ID}}): Reply **1** to confirm your address, or switch to UPI right now and get instant ₹50 off via this link: [Payment_Link]. Unconfirmed COD orders are held to avoid failed deliveries."
+
+---
+
+## 3. 30-Day Launch Sprint
+- **Week 1 (Demand & Suppliers):** Talk to 20 target buyers (never friends/family), order samples from 3 suppliers, verify Gross Margin >= ${currentCat.margin[0]}%.
+- **Week 2 (Pre-Launch & Assets):** Put up a 1-page waitlist, film behind-the-scenes clips, shortlist 50 micro-creators (${currentCat.channel}).
+- **Week 3 (First 50 Orders):** Ship first orders personally, capture real customer objections, automate WhatsApp COD confirmation.
+- **Week 4 (Retention & Math Audit):** Track CM1 (${e.cm1.toFixed(0)}/order) and RTO (${e.rto}%). Do NOT scale paid ads until 50+ organic orders and positive CM1.
+`;
+  const blob = new Blob([md], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `launch-execution-pack-${currentCat.id}.md`;
+  a.click();
+});
+
+document.getElementById("exportTeardownPdfBtn").addEventListener("click", () => {
+  const biz = getBizProfile();
+  const e = getComputedEcon();
+  const brand = currentUser?.brand || "Founder Venture";
+  const session = getActiveSession();
+  const lastMentor = [...(session?.messages || [])].reverse().find((m) => m.role === "mentor");
+  const totalTasks = Object.values(STAGES).reduce((acc, arr) => acc + arr.length, 0);
+  const doneTasks = Object.values(completed).filter(Boolean).length;
+  const pct = Math.round((doneTasks / totalTasks) * 100);
+
+  const w = window.open("", "_blank", "width=850,height=1000");
+  if (!w) return;
+  w.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(brand)} - 1-Page Investor Teardown</title>
+  <style>
+    body { font-family: Georgia, serif; color: #1e1e20; max-width: 760px; margin: 28px auto; padding: 0 20px; line-height: 1.5; }
+    h1 { font-size: 26px; margin: 0 0 4px; }
+    .meta { font-family: monospace; font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .box { border: 1px solid #ccc; padding: 10px; border-radius: 4px; }
+    .box span { display: block; font-family: monospace; font-size: 10px; color: #666; text-transform: uppercase; }
+    .box strong { font-family: monospace; font-size: 16px; }
+    h2 { font-family: monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+    p, li { font-size: 13px; }
+    @media print { body { margin: 10px; } }
+  </style></head><body>
+  <h1>${escapeHtml(brand)} — 1-Page Founder &amp; Investor Teardown</h1>
+  <div class="meta">${escapeHtml(currentCat.name)} · Stage: ${escapeHtml(biz.stage || "0-to-1")} · Budget: ${escapeHtml(biz.budget || "N/A")} · Checklist: ${pct}% Complete</div>
+  <div class="grid">
+    <div class="box"><span>Gross Margin</span><strong>${e.grossMargin.toFixed(1)}%</strong></div>
+    <div class="box"><span>CM1 / Order</span><strong>${e.cm1.toFixed(0)}</strong></div>
+    <div class="box"><span>True CAC (RTO)</span><strong>${e.trueCac.toFixed(0)}</strong></div>
+    <div class="box"><span>Net Profit / Ord</span><strong>${e.netProfit.toFixed(0)}</strong></div>
+  </div>
+  <h2>Category Benchmarks &amp; Channel</h2>
+  <p>Target Gross Margin: ${currentCat.margin[0]}%–${currentCat.margin[1]}% | Typical RTO: ${currentCat.rto[0]}%–${currentCat.rto[1]}% | Recommended Scale: ${escapeHtml(currentCat.moq)}<br/>Top 0-to-1 Channel: ${escapeHtml(currentCat.channel)}</p>
+  <h2>Compliance Readiness</h2>
+  <ul>${currentCat.compliance.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
+  ${weeklyMetrics.length ? `<h2>Recent Weekly Traction</h2><p>${weeklyMetrics.slice(-3).map((m) => `${m.date}: ${m.orders} orders, ₹${m.cashSpent} spent, ${m.rto}% RTO`).join(" | ")}</p>` : ""}
+  ${lastMentor ? `<h2>Latest Mentor Strategic Review</h2><div>${formatMarkdown(lastMentor.text.slice(0, 1400))}</div>` : ""}
+  <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
+  </body></html>`);
+  w.document.close();
+});
+
 document.getElementById("bizProfileForm").addEventListener("input", () => {
   const biz = getBizProfile();
   localStorage.setItem(userKey("biz"), JSON.stringify(biz));
@@ -1244,6 +1451,7 @@ loadLocalBizProfile();
 initCategorySelect();
 renderStarterChips();
 renderStage();
+renderWeeklyMetrics();
 calcEcon();
 renderAuth();
 renderSessions();

@@ -86,7 +86,7 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, businessContext, actionMode, econPreset, mode } = req.body || {};
+  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, businessContext, actionMode, econPreset, weeklyMetrics, mode } = req.body || {};
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
@@ -223,6 +223,23 @@ export default async function handler(req, res) {
   const ec = econPreset && typeof econPreset === "object" ? econPreset : {};
   const econLine = ec.price ? `\nFounder's Toolkit Unit Math Snapshot: Selling Price=${ec.price}, COGS=${ec.cogs}, Shipping=${ec.shipping}, RTO=${ec.rto}%, Gateway=${ec.gateway}%, Acquisition/Ad Spend=${ec.cpp}.` : "";
 
+  const wm = Array.isArray(weeklyMetrics) ? weeklyMetrics.slice(-4) : [];
+  let weeklyLine = "";
+  if (wm.length) {
+    const formatted = wm.map((w) => `${w.date}: Orders=${w.orders}, CashSpent=${w.cashSpent}, RTO=${w.rto}%`).join(" | ");
+    let leakAlert = "";
+    if (wm.length >= 2) {
+      const prev = wm[wm.length - 2];
+      const curr = wm[wm.length - 1];
+      if (Number(curr.rto) - Number(prev.rto) >= 3) {
+        leakAlert = ` ALERT: RTO jumped from ${prev.rto}% to ${curr.rto}%! Flag this leak proactively.`;
+      } else if (Number(curr.orders) > 0 && Number(prev.orders) > 0 && (Number(curr.cashSpent) / Number(curr.orders)) > (Number(prev.cashSpent) / Number(prev.orders)) * 1.25) {
+        leakAlert = " ALERT: Cash spent per order spiked >25% vs prior week! Flag this leak proactively.";
+      }
+    }
+    weeklyLine = `\nFounder's Weekly Burn & Metrics Check-ins (oldest to latest): ${formatted}.${leakAlert}`;
+  }
+
   const MODE_INSTRUCTIONS = {
     audit_pricing: `\nACTIVE MODE: PRICING & UNIT ECONOMICS AUDIT.
 - Inspect the founder's Selling Price, COGS, Shipping, RTO %, and Acquisition Cost (from their message, attachment, Business Profile, or Toolkit snapshot).
@@ -242,7 +259,7 @@ export default async function handler(req, res) {
 
 Founder/Brand: ${brandName || "Founder"}
 Selected Business Category: ${categoryName || "General Business"}
-${businessMemoryBlock}${econLine}${modeBlock}
+${businessMemoryBlock}${econLine}${weeklyLine}${modeBlock}
 
 Your Exact Voice, Cadence & Teaching Style:
 - Sound like you are talking face-to-face in a sharp, energetic classroom or over coffee: direct, curious, slightly provocative, and zero corporate fluff.
