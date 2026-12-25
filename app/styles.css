@@ -31,6 +31,7 @@ body {
 .app-shell {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   background: var(--bg);
 }
@@ -219,6 +220,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   background: var(--bg);
 }
 
@@ -718,8 +720,63 @@ select:focus, input:focus, textarea:focus {
   .sidebar { position: fixed; top: 0; bottom: 0; left: 0; }
   .sidebar.collapsed { transform: translateX(-100%); width: 268px; padding: 0.9rem; }
   .mobile-only { display: inline-flex; }
-  .cat-pill { max-width: 170px; }
-  .chat-workspace { padding: 0 0.75rem 0.75rem; }
-  .msg-bubble-user { max-width: 90%; }
+
+  .topbar {
+    padding: 0.55rem 0.75rem;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+  }
+  .topbar-left { flex: 1; min-width: 0; gap: 0.4rem; }
+  .topbar-right { flex-shrink: 0; gap: 0.4rem; }
+  .cat-pill {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    font-size: 0.7rem;
+    padding: 0.4rem 0.5rem;
+  }
+  .tries-pill {
+    white-space: nowrap;
+    font-size: 0.64rem;
+    padding: 0.28rem 0.45rem;
+  }
+  .ghost-btn {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.68rem;
+  }
+
+  .chat-workspace {
+    padding: 0 0.65rem 0.65rem;
+    max-width: 100%;
+  }
+  .chat-messages {
+    padding: 0.85rem 0.1rem;
+    gap: 0.9rem;
+  }
+  .msg-row { gap: 0.5rem; }
+  .avatar { width: 24px; height: 24px; font-size: 0.65rem; }
+  .msg-bubble-user { max-width: 88%; font-size: 0.94rem; padding: 0.65rem 0.85rem; }
+  .msg-prose {
+    padding: 0.8rem 0.85rem;
+    font-size: 0.95rem;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .table-wrap {
+    max-width: calc(100vw - 4.2rem);
+    -webkit-overflow-scrolling: touch;
+  }
+  .md-table th, .md-table td {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.74rem;
+  }
+
+  .welcome-hero { padding: 1.5rem 1rem; }
+  .welcome-hero h2 { font-size: 1.75rem; }
+  .welcome-hero p { font-size: 0.94rem; }
+
+  .composer-dock { padding-top: 0.35rem; gap: 0.4rem; }
+  .chat-composer { padding: 0.35rem; gap: 0.4rem; }
+  .send-btn { padding: 0.55rem 0.85rem; font-size: 0.72rem; }
   .input-row, .econ-results, .metrics-grid { grid-template-columns: 1fr; }
 }
