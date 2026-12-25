@@ -332,7 +332,7 @@ Strict Output Rules:
                 }
               })
             },
-            4500
+            (hasPdfAttachment || imageAtts.length > 0) ? 8000 : 4500
           );
           const data = await r.json();
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -409,7 +409,7 @@ Strict Output Rules:
                 ]
               })
             },
-            4500
+            (hasPdfAttachment || imageAtts.length > 0) ? 8000 : 4500
           );
           const gData = await groqRes.json();
           answer = gData?.choices?.[0]?.message?.content || "";

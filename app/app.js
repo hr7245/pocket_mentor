@@ -1029,22 +1029,29 @@ document.getElementById("downloadChatBtn").addEventListener("click", () => {
 
 document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("fileInput").click());
 document.getElementById("fileInput").addEventListener("change", async (e) => {
+  const maxBytes = 3 * 1024 * 1024; // 3 MB raw (~4 MB base64, safely under Vercel 4.5 MB limit)
   for (const file of e.target.files) {
-    if (file.size > 4 * 1024 * 1024) continue;
-    if (file.type.startsWith("image/") || file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+    if (file.size > maxBytes) {
+      const box = document.getElementById("attachmentPreview");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="att-chip" style="border-color:var(--accent-red);color:var(--accent-red);">⚠ ${escapeHtml(file.name)} is ${(file.size / 1048576).toFixed(1)} MB (max 3 MB). Compress PDF or attach screenshots.</span>`;
+      continue;
+    }
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (file.type.startsWith("image/") || isPdf) {
       const base64 = await new Promise((res) => {
         const reader = new FileReader();
         reader.onload = () => res(reader.result.split(",")[1]);
         reader.readAsDataURL(file);
       });
-      pendingAttachments.push({ name: file.name, type: file.type || "application/pdf", base64 });
+      pendingAttachments.push({ name: file.name, type: isPdf ? "application/pdf" : file.type, base64 });
     } else {
       const text = await file.text();
       pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
     }
   }
   e.target.value = "";
-  renderAttachments();
+  if (pendingAttachments.length) renderAttachments();
 });
 
 document.getElementById("stageTabs").addEventListener("click", (e) => {
