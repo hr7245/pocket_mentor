@@ -259,11 +259,10 @@ function getBizProfile() {
 function updateBizPill() {
   const pill = document.getElementById("profilePillText");
   const badge = document.getElementById("bizStatusBadge");
-  if (!pill) return;
   const biz = getBizProfile();
-  const parts = [biz.budget, biz.targetMrp ? `${biz.targetMrp} MRP` : "", biz.stage].filter(Boolean);
-  pill.textContent = parts.length ? `MEMORY: ${parts.slice(0, 2).join(" · ")}` : "MEMORY: SET PROFILE";
-  if (badge) badge.textContent = parts.length ? "Memory Active" : "Empty";
+  const hasData = [biz.budget, biz.targetMrp, biz.landedCogs, biz.stage, biz.channel, biz.goal].some(Boolean);
+  if (pill) pill.textContent = "MEMORY";
+  if (badge) badge.textContent = hasData ? "Memory Active" : "Empty";
 }
 
 function applyBizProfile(biz) {
@@ -542,11 +541,11 @@ function formatMarkdown(text) {
 
 function updateTriesPill() {
   const pill = document.getElementById("triesPill");
-  if (currentUser) {
-    pill.textContent = `Signed in: ${currentUser.brand || currentUser.email}`;
-  } else {
+  if (!pill) return;
+  pill.classList.toggle("hidden", !!currentUser);
+  if (!currentUser) {
     const used = Number(localStorage.getItem("d2c_guest_tries") || "0");
-    pill.textContent = `${Math.max(0, 5 - used)} free tries left`;
+    pill.textContent = `${Math.max(0, 5 - used)} FREE TRIES LEFT`;
   }
 }
 
