@@ -442,6 +442,12 @@ select:focus, input:focus, textarea:focus {
   color: var(--ink);
   margin: 1rem 0 0.4rem;
 }
+.msg-divider { border: none; border-top: 1px solid var(--border); margin: 0.85rem 0; }
+.msg-prose blockquote {
+  margin: 0.65rem 0; padding: 0.5rem 0.85rem;
+  border-left: 3px solid var(--ink); background: var(--white);
+  color: var(--ink-soft); font-style: italic;
+}
 .msg-prose code {
   font-family: var(--font-mono);
   background: var(--white);

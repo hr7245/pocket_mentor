@@ -591,7 +591,18 @@ function formatMarkdown(text) {
     }
 
     if (line === "---") {
+      html += `<hr class="msg-divider" />`;
       i++;
+      continue;
+    }
+
+    if (/^>\s+/.test(line)) {
+      const quotes = [];
+      while (i < lines.length && /^>\s+/.test(lines[i].trim())) {
+        quotes.push(formatInline(lines[i].trim().replace(/^>\s+/, "")));
+        i++;
+      }
+      html += `<blockquote>${quotes.join("<br/>")}</blockquote>`;
       continue;
     }
 
@@ -862,7 +873,7 @@ function renderChat() {
       if (m.role === "user") {
         return `<div class="msg-row user"><div class="msg-bubble-user">${escapeHtml(m.text).replace(/\n/g, "<br/>")}</div></div>`;
       }
-      const body = m.isHtml ? m.text : formatMarkdown(m.text);
+      const body = (m.isHtml ? m.text : formatMarkdown(m.text)) + (m.extraHtml || "");
       return `<div class="msg-row mentor"><div class="avatar mentor">✦</div><div class="msg-prose">${body}</div></div>`;
     })
     .join("");
@@ -971,7 +982,7 @@ async function sendQuestion(q) {
 
   let reply = "";
   let apiErrorDetail = "";
-  let isHtml = false;
+  let extraHtml = "";
   let succeeded = false;
 
   try {
@@ -1036,8 +1047,7 @@ async function sendQuestion(q) {
       }
 
       if (syncBadges.length) {
-        reply = formatMarkdown(reply) + `<div class="sync-pill">✓ Auto-synced to Toolkit (${escapeHtml(syncBadges.join(" · "))})</div>`;
-        isHtml = true;
+        extraHtml = `<div class="sync-pill">✓ Auto-synced to Toolkit (${escapeHtml(syncBadges.join(" · "))})</div>`;
       }
     } else if (data?.error) {
       apiErrorDetail = data.error;
@@ -1060,7 +1070,7 @@ async function sendQuestion(q) {
     reply = `Could not reach the live AI right now. **This attempt was not counted against your free tries.**${diag}\n\nWait a few seconds and hit **Ask ✦** again.`;
   }
 
-  session.messages.push({ role: "mentor", text: reply, isHtml });
+  session.messages.push({ role: "mentor", text: reply, extraHtml });
   session.updatedAt = Date.now();
   saveSessions();
   pushSyncState({ session });
@@ -1102,11 +1112,27 @@ document.getElementById("sessionList").addEventListener("click", (e) => {
   renderChat();
 });
 
+function htmlMessageToText(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html.replace(/<div class="sync-pill">[\s\S]*?<\/div>/g, "");
+  div.querySelectorAll("tr").forEach((tr) => {
+    const cells = [...tr.querySelectorAll("th,td")].map((c) => c.textContent.trim());
+    tr.replaceWith(document.createTextNode("| " + cells.join(" | ") + " |\n"));
+  });
+  div.querySelectorAll("p,li,strong.msg-heading,blockquote").forEach((el) => {
+    el.appendChild(document.createTextNode("\n"));
+  });
+  return div.textContent.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 document.getElementById("downloadChatBtn").addEventListener("click", () => {
   const session = getActiveSession();
   if (!session?.messages?.length) return;
   const md = session.messages
-    .map((m) => `### ${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}\n${m.text.replace(/<[^>]+>/g, "")}\n`)
+    .map((m) => {
+      const content = m.isHtml ? htmlMessageToText(m.text) : m.text;
+      return `### ${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}\n${content}\n`;
+    })
     .join("\n---\n\n");
   const blob = new Blob([md], { type: "text/markdown" });
   const a = document.createElement("a");
@@ -1295,32 +1321,59 @@ Please share sample lead time and pricing for 200 / 500 units.
   a.click();
 });
 
+function renderCleanReviewHtml(msg) {
+  if (!msg) return "";
+  if (msg.isHtml) {
+    return msg.text
+      .replace(/<div class="sync-pill">[\s\S]*?<\/div>/g, "")
+      .replace(/<button class="switch-cat-btn"[\s\S]*?<\/button>/g, "");
+  }
+  return formatMarkdown(msg.text);
+}
+
 document.getElementById("exportTeardownPdfBtn").addEventListener("click", () => {
   const biz = getBizProfile();
   const e = getComputedEcon();
   const brand = currentUser?.brand || "Founder Venture";
   const session = getActiveSession();
-  const lastMentor = [...(session?.messages || [])].reverse().find((m) => m.role === "mentor");
+  const lastMentor = [...(session?.messages || [])]
+    .reverse()
+    .find((m) => m.role === "mentor" && !/Could not reach the live AI|Switched to /.test(m.text));
   const totalTasks = Object.values(STAGES).reduce((acc, arr) => acc + arr.length, 0);
   const doneTasks = Object.values(completed).filter(Boolean).length;
   const pct = Math.round((doneTasks / totalTasks) * 100);
 
   const w = window.open("", "_blank", "width=850,height=1000");
   if (!w) return;
-  w.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(brand)} - 1-Page Investor Teardown</title>
+  w.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(brand)} - Investor Teardown</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: Georgia, serif; color: #1e1e20; max-width: 760px; margin: 28px auto; padding: 0 20px; line-height: 1.5; }
-    h1 { font-size: 26px; margin: 0 0 4px; }
-    .meta { font-family: monospace; font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 16px; }
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
-    .box { border: 1px solid #ccc; padding: 10px; border-radius: 4px; }
-    .box span { display: block; font-family: monospace; font-size: 10px; color: #666; text-transform: uppercase; }
-    .box strong { font-family: monospace; font-size: 16px; }
-    h2 { font-family: monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
-    p, li { font-size: 13px; }
-    @media print { body { margin: 10px; } }
+    @page { size: portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Newsreader", Georgia, serif; color: #1e1e20; max-width: 740px; margin: 24px auto; padding: 0 18px; line-height: 1.55; }
+    h1 { font-family: "Instrument Serif", Georgia, serif; font-size: 30px; font-weight: 400; margin: 0 0 4px; }
+    .meta { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #c4c4be; padding-bottom: 10px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .box { border: 1px solid #dcdcd8; background: #f5f5f3; padding: 10px; border-radius: 4px; }
+    .box span { display: block; font-family: "JetBrains Mono", monospace; font-size: 9px; color: #76767c; text-transform: uppercase; letter-spacing: 0.05em; }
+    .box strong { font-family: "JetBrains Mono", monospace; font-size: 16px; font-weight: 700; }
+    h2 { font-family: "JetBrains Mono", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin: 18px 0 8px; border-bottom: 1px solid #dcdcd8; padding-bottom: 4px; }
+    p, li { font-size: 13px; margin: 0 0 6px; }
+    ul, ol { margin: 4px 0 10px; padding-left: 18px; }
+    .msg-heading { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin: 12px 0 4px; color: #1e1e20; }
+    .msg-divider { border: none; border-top: 1px solid #e2e2de; margin: 10px 0; }
+    blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid #1e1e20; background: #f5f5f3; font-style: italic; }
+    .table-wrap { margin: 10px 0; border: 1px solid #dcdcd8; border-radius: 4px; overflow: hidden; break-inside: avoid; }
+    .md-table { width: 100%; border-collapse: collapse; font-family: "JetBrains Mono", monospace; font-size: 10.5px; text-align: left; }
+    .md-table th { background: #f5f5f3; padding: 6px 8px; border-bottom: 1px solid #dcdcd8; text-transform: uppercase; font-size: 9.5px; }
+    .md-table td { padding: 6px 8px; border-bottom: 1px solid #ececeb; vertical-align: top; }
+    .md-table tr:last-child td { border-bottom: none; }
+    a.mentor-link { color: #1e1e20; text-decoration: underline; }
+    @media print { body { margin: 0; max-width: 100%; } }
   </style></head><body>
-  <h1>${escapeHtml(brand)} — 1-Page Founder &amp; Investor Teardown</h1>
+  <h1>${escapeHtml(brand)} — Founder &amp; Investor Teardown</h1>
   <div class="meta">${escapeHtml(currentCat.name)} · Stage: ${escapeHtml(biz.stage || "0-to-1")} · Budget: ${escapeHtml(biz.budget || "N/A")} · Checklist: ${pct}% Complete</div>
   <div class="grid">
     <div class="box"><span>Gross Margin</span><strong>${e.grossMargin.toFixed(1)}%</strong></div>
@@ -1329,12 +1382,12 @@ document.getElementById("exportTeardownPdfBtn").addEventListener("click", () => 
     <div class="box"><span>Net Profit / Ord</span><strong>${e.netProfit.toFixed(0)}</strong></div>
   </div>
   <h2>Category Benchmarks &amp; Channel</h2>
-  <p>Target Gross Margin: ${currentCat.margin[0]}%–${currentCat.margin[1]}% | Typical RTO: ${currentCat.rto[0]}%–${currentCat.rto[1]}% | Recommended Scale: ${escapeHtml(currentCat.moq)}<br/>Top 0-to-1 Channel: ${escapeHtml(currentCat.channel)}</p>
+  <p><strong>Target Gross Margin:</strong> ${currentCat.margin[0]}% to ${currentCat.margin[1]}% &nbsp;|&nbsp; <strong>Typical RTO:</strong> ${currentCat.rto[0]}% to ${currentCat.rto[1]}% &nbsp;|&nbsp; <strong>Scale:</strong> ${escapeHtml(currentCat.moq)}<br/><strong>Top 0-to-1 Channel:</strong> ${escapeHtml(currentCat.channel)}</p>
   <h2>Compliance Readiness</h2>
   <ul>${currentCat.compliance.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
-  ${weeklyMetrics.length ? `<h2>Recent Weekly Traction</h2><p>${weeklyMetrics.slice(-3).map((m) => `${m.date}: ${m.orders} orders, ₹${m.cashSpent} spent, ${m.rto}% RTO`).join(" | ")}</p>` : ""}
-  ${lastMentor ? `<h2>Latest Mentor Strategic Review</h2><div>${formatMarkdown(lastMentor.text.slice(0, 1400))}</div>` : ""}
-  <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
+  ${weeklyMetrics.length ? `<h2>Recent Weekly Traction</h2><p>${weeklyMetrics.slice(-3).map((m) => `${m.date}: ${m.orders} orders, ₹${m.cashSpent} spent, ${m.rto}% RTO`).join(" &nbsp;|&nbsp; ")}</p>` : ""}
+  ${lastMentor ? `<h2>Latest Mentor Strategic Review</h2><div class="review-body">${renderCleanReviewHtml(lastMentor)}</div>` : ""}
+  <script>window.onload = () => setTimeout(() => window.print(), 400);</script>
   </body></html>`);
   w.document.close();
 });
