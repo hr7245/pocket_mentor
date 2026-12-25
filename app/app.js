@@ -198,21 +198,49 @@ let sessions = [];
 let activeSessionId = null;
 let pendingAttachments = [];
 
+let sbAuthInitPromise = null;
+let sbAuthInitError = "";
+
 async function initSupabaseAuth() {
-  try {
-    const r = await fetch("/api/mentor?mode=config");
-    if (!r.ok) return;
-    const { supabaseUrl, supabaseAnonKey } = await r.json();
-    if (!supabaseUrl || !supabaseAnonKey || !window.supabase) return;
+  if (sbAuthInitPromise) return sbAuthInitPromise;
+  sbAuthInitPromise = (async () => {
+    try {
+      sbAuthInitError = "";
+      const r = await fetch("/api/mentor?mode=config");
+      if (!r.ok) {
+        sbAuthInitError = `Auth config unavailable (HTTP ${r.status}).`;
+        return null;
+      }
+      const { supabaseUrl, supabaseAnonKey } = await r.json();
+      if (!supabaseUrl || !supabaseAnonKey) {
+        sbAuthInitError = "Supabase environment keys are missing.";
+        return null;
+      }
+      if (!window.supabase?.createClient) {
+        sbAuthInitError = "Auth SDK failed to load. Check internet/ad-blocker and refresh.";
+        return null;
+      }
 
-    sbClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
-    const { data } = await sbClient.auth.getSession();
-    await applyAuthSession(data?.session || null);
+      sbClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+      const { data } = await sbClient.auth.getSession();
+      await applyAuthSession(data?.session || null);
 
-    sbClient.auth.onAuthStateChange(async (_event, session) => {
-      await applyAuthSession(session || null);
-    });
-  } catch (_) {}
+      sbClient.auth.onAuthStateChange(async (_event, session) => {
+        await applyAuthSession(session || null);
+      });
+      return sbClient;
+    } catch (err) {
+      sbAuthInitError = err?.message || "Failed to initialize authentication.";
+      return null;
+    }
+  })();
+  return sbAuthInitPromise;
+}
+
+async function ensureSupabaseClient() {
+  if (sbClient) return sbClient;
+  sbAuthInitPromise = null;
+  return await initSupabaseAuth();
 }
 
 async function applyAuthSession(session) {
@@ -1433,25 +1461,45 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 document.getElementById("authCancel").addEventListener("click", () => document.getElementById("authModal").classList.add("hidden"));
 
 document.getElementById("googleAuthBtn").addEventListener("click", async () => {
-  if (!sbClient) return;
+  const statusEl = document.getElementById("authStatusMsg");
+  statusEl.textContent = "Connecting to Google sign-in...";
+  statusEl.classList.remove("hidden");
+  const client = await ensureSupabaseClient();
+  if (!client) {
+    statusEl.textContent = sbAuthInitError || "Could not reach sign-in service. Please refresh and try again.";
+    return;
+  }
   const brand = document.getElementById("authBrand").value.trim();
   if (brand) localStorage.setItem("d2c_pending_brand", brand);
-  await sbClient.auth.signInWithOAuth({
+  const { error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: window.location.origin }
   });
+  if (error) {
+    statusEl.textContent = `Google sign-in error: ${error.message}`;
+  }
 });
 
 document.getElementById("authSubmit").addEventListener("click", async () => {
   const email = document.getElementById("authEmail").value.trim();
   const brand = document.getElementById("authBrand").value.trim();
   const statusEl = document.getElementById("authStatusMsg");
-  if (!email || !sbClient) return;
+  if (!email) {
+    statusEl.textContent = "Please enter your email address.";
+    statusEl.classList.remove("hidden");
+    return;
+  }
+  const client = await ensureSupabaseClient();
+  if (!client) {
+    statusEl.textContent = sbAuthInitError || "Could not reach sign-in service. Please refresh and try again.";
+    statusEl.classList.remove("hidden");
+    return;
+  }
   if (brand) localStorage.setItem("d2c_pending_brand", brand);
 
   statusEl.textContent = "Sending magic login link...";
   statusEl.classList.remove("hidden");
-  const { error } = await sbClient.auth.signInWithOtp({
+  const { error } = await client.auth.signInWithOtp({
     email,
     options: {
       emailRedirectTo: window.location.origin,
