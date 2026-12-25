@@ -4,7 +4,7 @@ const DEFAULT_CATEGORIES = [
     name: "Beauty, Skincare & Personal Care",
     margin: [60, 75],
     rto: [8, 15],
-    moq: "200–500 units",
+    moq: "200-500 units",
     channel: "Nano-influencer seeding + before/after UGC",
     compliance: [
       "Cosmetic manufacturing/import license",
@@ -17,7 +17,7 @@ const DEFAULT_CATEGORIES = [
     name: "Packaged Food, Beverages & Snacks",
     margin: [50, 65],
     rto: [5, 12],
-    moq: "300–500 units",
+    moq: "300-500 units",
     channel: "Local pop-ups, tasting samples + WhatsApp reorder loops",
     compliance: [
       "Food safety registration (FSSAI / FDA)",
@@ -26,11 +26,37 @@ const DEFAULT_CATEGORIES = [
     ]
   },
   {
+    id: "restaurants_qsr",
+    name: "Restaurants, Cafes & QSR",
+    margin: [60, 72],
+    rto: [2, 6],
+    moq: "50-100 daily covers (target payback < 18 mo)",
+    channel: "High-footfall site selection + hyperlocal sampling & Zomato/Swiggy",
+    compliance: [
+      "FSSAI food license & municipal health trade license",
+      "Fire safety NOC & GST registration",
+      "Food waste / hygiene SOPs"
+    ]
+  },
+  {
+    id: "manufacturing_b2b",
+    name: "Manufacturing & Industrial Goods",
+    margin: [28, 45],
+    rto: [1, 5],
+    moq: "Pilot batch / anchor B2B PO first",
+    channel: "Direct B2B outreach + distributor / stockist contracts",
+    compliance: [
+      "Factory/MSME registration & pollution clearance",
+      "BIS / ISO quality standards & GST input credit",
+      "Working capital & 30-60 day credit terms check"
+    ]
+  },
+  {
     id: "apparel_fashion",
     name: "Apparel, Footwear & Fashion",
     margin: [55, 70],
     rto: [18, 28],
-    moq: "50–150 units per size/color",
+    moq: "50-150 units per size/color",
     channel: "Founder styling Reels/TikToks + micro-creator try-on hauls",
     compliance: [
       "Wash-care & fabric composition labels",
@@ -38,11 +64,23 @@ const DEFAULT_CATEGORIES = [
     ]
   },
   {
+    id: "offline_retail",
+    name: "Offline Retail & Boutiques",
+    margin: [50, 65],
+    rto: [2, 8],
+    moq: "Curated 20-30 hero SKUs (low dead stock)",
+    channel: "Neighborhood footfall + Instagram/WhatsApp local discovery",
+    compliance: [
+      "Shop & Establishment Act license",
+      "GST registration & clear exchange policy"
+    ]
+  },
+  {
     id: "home_lifestyle",
     name: "Home, Kitchen & Lifestyle",
     margin: [55, 68],
     rto: [8, 15],
-    moq: "100–300 units",
+    moq: "100-300 units",
     channel: "Aesthetic unboxing videos + Pinterest/Instagram Reels",
     compliance: [
       "Drop-test packaging for fragile items",
@@ -50,23 +88,11 @@ const DEFAULT_CATEGORIES = [
     ]
   },
   {
-    id: "pet_care",
-    name: "Pet Care & Supplies",
-    margin: [55, 70],
-    rto: [6, 12],
-    moq: "200–400 units",
-    channel: "Pet-parent communities + cute UGC challenges",
-    compliance: [
-      "Pet food/supplement safety & ingredient disclosure",
-      "Non-toxic material certification for toys"
-    ]
-  },
-  {
     id: "supplements_wellness",
     name: "Health, Wellness & Supplements",
     margin: [65, 80],
     rto: [8, 15],
-    moq: "300–500 units",
+    moq: "300-500 units",
     channel: "Educational content + 30/60-day replenishment",
     compliance: [
       "Nutraceutical / FSSAI / FDA compliance",
@@ -75,47 +101,82 @@ const DEFAULT_CATEGORIES = [
     ]
   },
   {
+    id: "pet_care",
+    name: "Pet Care & Supplies",
+    margin: [55, 70],
+    rto: [6, 12],
+    moq: "200-400 units",
+    channel: "Pet-parent communities + cute UGC challenges",
+    compliance: [
+      "Pet food/supplement safety & ingredient disclosure",
+      "Non-toxic material certification for toys"
+    ]
+  },
+  {
     id: "gadgets_electronics",
     name: "Consumer Gadgets & Accessories",
     margin: [45, 60],
     rto: [10, 18],
-    moq: "100–300 units",
+    moq: "100-300 units",
     channel: "Tech/desk-setup Shorts + problem-solving demos",
     compliance: [
       "Safety certifications (BIS / CE / FCC / RoHS)",
-      "Clear 6–12 month warranty & replacement policy"
+      "Clear 6-12 month warranty & replacement policy"
+    ]
+  },
+  {
+    id: "services_agencies",
+    name: "Services, Clinics & Agencies",
+    margin: [60, 80],
+    rto: [0, 5],
+    moq: "Standardize SOPs before hiring",
+    channel: "Referrals, founder case studies & LinkedIn outbound",
+    compliance: [
+      "Service SLA contracts & GST invoicing",
+      "Staff SOPs to control variability & quality"
+    ]
+  },
+  {
+    id: "saas_digital",
+    name: "Software, SaaS & Digital Products",
+    margin: [75, 90],
+    rto: [0, 5],
+    moq: "Validate with 10 paying pilots first",
+    channel: "Product-led demos, founder content & direct outreach",
+    compliance: [
+      "Privacy policy, terms & GST/payment gateway",
+      "Data security & refund policy"
     ]
   }
 ];
 
 const STAGES = {
   0: [
-    "Do NOT rent an office, hire an agency, or run Meta ads on Day 1.",
-    "Split budget 40% Inventory / 30% Content & Store / 30% Buffer.",
-    "Pick 1–3 hero SKUs only (avoid trapped cash in 10+ SKUs).",
-    "If partnering with a co-founder, run a 30-day sprint + 4-yr vesting (1-yr cliff).",
-    "Check trademark/domain/handle availability before printing labels."
+    "Do NOT rent an expensive space, hire an agency, or burn money on ads on Day 1.",
+    "Split budget carefully: keep at least 30% as an emergency working-capital buffer.",
+    "Start with 1 to 3 hero offerings only (avoid locking cash in 10+ SKUs).",
+    "If partnering with a co-founder, run a 30-day test sprint + 4-year vesting (1-year cliff).",
+    "Check trademark, domain, and handle availability before printing packaging."
   ],
   1: [
-    "Order physical samples from at least 3 manufacturers before committing.",
-    "Negotiate low MOQ (200–500 units) by paying raw materials upfront.",
-    "Verify Gross Margin is 55–65%+ using the Unit Economics calculator.",
-    "While waiting for stock: build a 1-page waitlist & film behind-the-scenes content.",
-    "While waiting for stock: list 50 nano-influencers (1k–15k) to gift on launch."
+    "Talk to 20+ real target buyers (never friends/family) before locking your offer.",
+    "Negotiate low MOQs (200-500 units) or pilot batches by paying raw materials upfront.",
+    "Verify your Gross Margin target using the Unit Economics calculator.",
+    "While waiting for stock/setup: build a waitlist and film behind-the-scenes clips.",
+    "Line up 50 micro-creators or local partners ready for launch week."
   ],
   2: [
-    "Pack & ship your first 100–300 orders from home using a shipping aggregator.",
-    "Enable automated WhatsApp/SMS confirmation on COD orders to cut RTO.",
-    "Seed 50 nano-influencers with free product + handwritten note (no ad spend).",
-    "Set up 3 Day-1 flows: Abandoned Cart, Post-Purchase Care, Replenishment.",
-    "Include a 'Tag us for 15% off' card inside every box."
+    "Handle your first 50 to 100 orders personally so you hear every customer objection.",
+    "Confirm COD orders via WhatsApp/SMS to cut return losses.",
+    "Seed 50 niche creators or run hyperlocal trials before spending on paid ads.",
+    "Set up 3 automated flows: Abandoned Cart, Post-Purchase Care, Replenishment.",
+    "Add a referral or review nudge inside every order or bill."
   ],
   3: [
-    "Only test paid ads after 50–100+ organic sales & positive CM1 (>45%).",
-    "Hire part-time/freelancers first (Ops/Support & Video Editor) with paid test tasks.",
-    "Move to a 3PL only when shipping 300+ orders/month consistently.",
-    "Track 5 investor metrics: Revenue, CM1/CM2, True CAC, Repeat Rate, Cash Cycle.",
-    "Build your 10-slide D2C Pitch Deck only when raising for inventory/proven ads."
+    "Only scale paid ads after 50 to 100+ organic sales and positive CM1.",
+    "Hire part-time or freelancers first with paid test tasks and clear SOPs.",
+    "Track 5 numbers weekly: Revenue, CM1/CM2, True CAC, Repeat Rate, Cash Cycle.",
+    "Build your 10-slide Pitch Deck only when you know why capital accelerates proven traction."
   ]
 };
 
@@ -128,20 +189,163 @@ const userKey = (suffix) => `${currentUser ? currentUser.email : "guest"}_${suff
 let currentCat = CATEGORIES[0];
 let currentStage = 0;
 let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
-let chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
+let sessions = [];
+let activeSessionId = null;
 let pendingAttachments = [];
 
-function formatMarkdown(text) {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
+// Migrate legacy flat chat array into a session object if present
+function loadSessions() {
+  const saved = JSON.parse(localStorage.getItem(userKey("sessions")) || "null");
+  if (Array.isArray(saved) && saved.length) {
+    sessions = saved;
+  } else {
+    const legacy = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
+    if (legacy.length) {
+      const firstUser = legacy.find((m) => m.role === "user");
+      sessions = [{
+        id: "sess_" + Date.now(),
+        title: (firstUser?.text || "Previous Chat").slice(0, 42),
+        categoryId: currentCat.id,
+        updatedAt: Date.now(),
+        messages: legacy
+      }];
+      saveSessions();
+    } else {
+      sessions = [{
+        id: "sess_" + Date.now(),
+        title: "New Conversation",
+        categoryId: currentCat.id,
+        updatedAt: Date.now(),
+        messages: []
+      }];
+    }
+  }
+  activeSessionId = sessions[0].id;
+}
+
+function saveSessions() {
+  localStorage.setItem(userKey("sessions"), JSON.stringify(sessions));
+}
+
+function getActiveSession() {
+  return sessions.find((s) => s.id === activeSessionId) || sessions[0];
+}
+
+function createNewSession() {
+  // Reuse current session if it is already empty
+  const current = getActiveSession();
+  if (current && current.messages.length === 0) {
+    renderSessions();
+    renderChat();
+    return;
+  }
+  const s = {
+    id: "sess_" + Date.now(),
+    title: "New Conversation",
+    categoryId: currentCat.id,
+    updatedAt: Date.now(),
+    messages: []
+  };
+  sessions.unshift(s);
+  activeSessionId = s.id;
+  pendingAttachments = [];
+  saveSessions();
+  renderAttachments();
+  renderSessions();
+  renderChat();
+}
+
+function renderSessions() {
+  const box = document.getElementById("sessionList");
+  box.innerHTML = sessions
+    .map(
+      (s) => `
+      <div class="session-item ${s.id === activeSessionId ? "active" : ""}" data-id="${s.id}">
+        <span class="session-title">${escapeHtml(s.title)}</span>
+        <button type="button" class="session-del" data-del="${s.id}" title="Delete chat">✕</button>
+      </div>`
+    )
+    .join("");
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function formatInline(str) {
+  return escapeHtml(str)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="mentor-link">$1</a>')
-    .replace(/^#{1,3}\s+(.+)$/gm, '<strong class="msg-heading">$1</strong>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\n/g, "<br/>");
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+// Full Markdown renderer supporting clean HTML tables, headings, lists, and paragraphs
+function formatMarkdown(text) {
+  const lines = String(text).replace(/\r\n/g, "\n").split("\n");
+  let html = "";
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i].trim();
+
+    // Detect Markdown table (header row with | followed by separator row with |---)
+    if (line.includes("|") && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim())) {
+      const parseRow = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const headers = parseRow(line);
+      i += 2; // skip header + separator
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        rows.push(parseRow(lines[i].trim()));
+        i++;
+      }
+      html += `<div class="table-wrap"><table class="md-table"><thead><tr>${headers.map((h) => `<th>${formatInline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${formatInline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      continue;
+    }
+
+    // Headings
+    if (/^#{1,3}\s+/.test(line)) {
+      html += `<strong class="msg-heading">${formatInline(line.replace(/^#{1,3}\s+/, ""))}</strong>`;
+      i++;
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*•]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${formatInline(lines[i].trim().replace(/^[-*•]\s+/, ""))}</li>`);
+        i++;
+      }
+      html += `<ul>${items.join("")}</ul>`;
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(`<li>${formatInline(lines[i].trim().replace(/^\d+\.\s+/, ""))}</li>`);
+        i++;
+      }
+      html += `<ol>${items.join("")}</ol>`;
+      continue;
+    }
+
+    if (line === "---") {
+      i++;
+      continue;
+    }
+
+    if (!line) {
+      i++;
+      continue;
+    }
+
+    html += `<p>${formatInline(line)}</p>`;
+    i++;
+  }
+  return html;
 }
 
 function updateTriesPill() {
@@ -177,9 +381,9 @@ function initCategorySelect() {
 
 function renderCategory() {
   document.getElementById("catTitle").textContent = currentCat.name;
-  document.getElementById("catMoq").textContent = `MOQ: ${currentCat.moq}`;
-  document.getElementById("catMargin").textContent = `${currentCat.margin[0]}% – ${currentCat.margin[1]}%`;
-  document.getElementById("catRto").textContent = `${currentCat.rto[0]}% – ${currentCat.rto[1]}%`;
+  document.getElementById("catMoq").textContent = currentCat.moq;
+  document.getElementById("catMargin").textContent = `${currentCat.margin[0]}% to ${currentCat.margin[1]}%`;
+  document.getElementById("catRto").textContent = `${currentCat.rto[0]}% to ${currentCat.rto[1]}%`;
   document.getElementById("catChannel").textContent = currentCat.channel;
   document.getElementById("catCompliance").innerHTML = currentCat.compliance.map((i) => `<li>${i}</li>`).join("");
 }
@@ -225,7 +429,7 @@ function calcEcon() {
     verdict.textContent = "Healthy Unit Economics";
     verdict.className = "badge good";
   } else if (netProfit > 0) {
-    verdict.textContent = "Thin Margin — Watch Costs";
+    verdict.textContent = "Thin Margin, Watch Costs";
     verdict.className = "badge warn";
   } else {
     verdict.textContent = "Losing Money Per Order";
@@ -247,15 +451,27 @@ function renderAuth() {
 
 function renderChat() {
   const box = document.getElementById("chatMessages");
-  if (!chatHistory.length) {
-    box.innerHTML = `<div class="chat-msg mentor"><small>Pocket Mentor</small>Hey ${currentUser?.brand || "Founder"} — I've built 10+ startups, read 1,000+ pitch decks, and watched plenty of good founders run out of cash over avoidable mistakes.<br/><br/>Tell me what you're building, what your budget looks like, or what's keeping you stuck today. Let's figure out your cleanest path from 0 to 1.</div>`;
+  const session = getActiveSession();
+  const messages = session?.messages || [];
+
+  if (!messages.length) {
+    const name = currentUser?.brand || "Founder";
+    box.innerHTML = `
+      <div class="welcome-hero">
+        <span class="welcome-badge">Bhupesh GTM Brain + 10x Operator Playbook</span>
+        <h2>Hey ${escapeHtml(name)}, what are we building?</h2>
+        <p>Tell me your business idea, budget, or problem in plain words. No corporate jargon from me, just straight math, real customer strategy, and your cleanest path from 0 to 1.</p>
+      </div>`;
     return;
   }
-  box.innerHTML = chatHistory
+
+  box.innerHTML = messages
     .map((m) => {
-      const label = m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor";
+      if (m.role === "user") {
+        return `<div class="msg-row user"><div class="msg-bubble-user">${escapeHtml(m.text).replace(/\n/g, "<br/>")}</div></div>`;
+      }
       const body = m.isHtml ? m.text : formatMarkdown(m.text);
-      return `<div class="chat-msg ${m.role}"><small>${label}</small>${body}</div>`;
+      return `<div class="msg-row mentor"><div class="avatar mentor">✦</div><div class="msg-prose">${body}</div></div>`;
     })
     .join("");
   box.scrollTop = box.scrollHeight;
@@ -266,25 +482,34 @@ window.switchCategoryFromChat = (catId) => {
   if (!found) return;
   currentCat = found;
   document.getElementById("categorySelect").value = catId;
+  if (document.getElementById("drawerCategorySelect")) {
+    document.getElementById("drawerCategorySelect").value = catId;
+  }
   renderCategory();
   calcEcon();
-  chatHistory.push({
+  const session = getActiveSession();
+  session.messages.push({
     role: "mentor",
     isHtml: true,
-    text: `Switched to <strong>${found.name}</strong> (target margin ${found.margin[0]}–${found.margin[1]}%, MOQ ${found.moq}). Fire away with your question!`
+    text: `<p>Switched to <strong>${escapeHtml(found.name)}</strong> (target margin ${found.margin[0]}% to ${found.margin[1]}%). Fire away with your question!</p>`
   });
-  localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+  saveSessions();
   renderChat();
 };
 
 const CATEGORY_KEYWORDS = {
-  beauty_skincare: ["serum", "cream", "skincare", "face", "hair", "shampoo", "soap", "cosmetic", "beauty", "lip", "sunscreen"],
-  food_beverage: ["snack", "coffee", "tea", "chocolate", "drink", "beverage", "sauce", "food", "cookie", "bar"],
-  apparel_fashion: ["shirt", "t-shirt", "hoodie", "jeans", "dress", "apparel", "clothing", "fashion", "shoe", "sneaker"],
-  home_lifestyle: ["kitchen", "candle", "pan", "mug", "decor", "home", "desk", "organizer", "bottle", "lamp"],
-  pet_care: ["dog", "cat", "pet", "treat", "kibble", "leash", "collar", "grooming"],
-  supplements_wellness: ["protein", "superyou", "supplement", "whey", "vitamin", "gummy", "creatine", "collagen", "nutrition", "probiotic"],
-  gadgets_electronics: ["charger", "earbud", "watch", "gadget", "electronic", "cable", "speaker", "tech"]
+  beauty_skincare: ["serum", "cream", "skincare", "face wash", "shampoo", "soap", "cosmetic", "sunscreen", "moisturizer"],
+  food_beverage: ["snack", "coffee", "tea", "chocolate", "beverage", "sauce", "cookie", "protein bar"],
+  restaurants_qsr: ["restaurant", "cafe", "qsr", "cloud kitchen", "dine in", "dosa", "biryani", "menu", "covers"],
+  manufacturing_b2b: ["factory", "manufacturing", "plant", "machinery", "b2b supplier", "wholesale unit", "contract manufacturer"],
+  apparel_fashion: ["t-shirt", "hoodie", "jeans", "dress", "apparel", "clothing", "fashion", "boutique", "footwear", "sneaker"],
+  offline_retail: ["offline store", "kirana", "showroom", "retail shop", "mall store"],
+  home_lifestyle: ["kitchenware", "candle", "cookware", "mug", "decor", "furniture", "organizer"],
+  pet_care: ["dog", "cat", "pet food", "pet treat", "kibble", "grooming"],
+  supplements_wellness: ["protein", "superyou", "supplement", "whey", "vitamin", "gummy", "creatine", "collagen", "probiotic"],
+  gadgets_electronics: ["charger", "earbud", "smartwatch", "gadget", "electronic", "speaker"],
+  services_agencies: ["agency", "salon", "clinic", "consulting", "coaching"],
+  saas_digital: ["saas", "software", "mobile app", "web app", "subscription tool"]
 };
 
 function detectCategoryMismatch(query, selectedCatId) {
@@ -306,7 +531,7 @@ function renderAttachments() {
   }
   box.classList.remove("hidden");
   box.innerHTML = pendingAttachments
-    .map((a, i) => `<span class="att-chip">📄 ${a.name} <button type="button" onclick="removeAttachment(${i})">✕</button></span>`)
+    .map((a, i) => `<span class="att-chip">📄 ${escapeHtml(a.name)} <button type="button" onclick="removeAttachment(${i})">✕</button></span>`)
     .join("");
 }
 
@@ -314,50 +539,6 @@ window.removeAttachment = (idx) => {
   pendingAttachments.splice(idx, 1);
   renderAttachments();
 };
-
-document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("fileInput").click());
-document.getElementById("fileInput").addEventListener("change", async (e) => {
-  for (const file of e.target.files) {
-    if (file.size > 4 * 1024 * 1024) continue;
-    if (file.type.startsWith("image/") || file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-      const base64 = await new Promise((res) => {
-        const reader = new FileReader();
-        reader.onload = () => res(reader.result.split(",")[1]);
-        reader.readAsDataURL(file);
-      });
-      pendingAttachments.push({
-        name: file.name,
-        type: file.type || "application/pdf",
-        base64
-      });
-    } else {
-      const text = await file.text();
-      pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
-    }
-  }
-  e.target.value = "";
-  renderAttachments();
-});
-
-document.getElementById("newChatBtn").addEventListener("click", () => {
-  chatHistory = [];
-  pendingAttachments = [];
-  localStorage.setItem(userKey("chat"), "[]");
-  renderAttachments();
-  renderChat();
-});
-
-document.getElementById("downloadChatBtn").addEventListener("click", () => {
-  if (!chatHistory.length) return;
-  const md = chatHistory
-    .map((m) => `### ${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}\n${m.text.replace(/<[^>]+>/g, "")}\n`)
-    .join("\n---\n\n");
-  const blob = new Blob([md], { type: "text/markdown" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `pocket-mentor-chat-${new Date().toISOString().slice(0, 10)}.md`;
-  a.click();
-});
 
 async function sendQuestion(q) {
   if (!currentUser) {
@@ -368,31 +549,39 @@ async function sendQuestion(q) {
     }
   }
 
+  const session = getActiveSession();
   const attachedNow = [...pendingAttachments];
   pendingAttachments = [];
   renderAttachments();
 
   const displayMsg = attachedNow.length ? `${q}\n📎 ${attachedNow.map((a) => a.name).join(", ")}` : q;
-  chatHistory.push({ role: "user", text: displayMsg });
+  if (session.messages.length === 0) {
+    session.title = q.slice(0, 42) + (q.length > 42 ? "..." : "");
+  }
+  session.messages.push({ role: "user", text: displayMsg });
+  session.updatedAt = Date.now();
+  saveSessions();
+  renderSessions();
   renderChat();
 
   const mismatch = detectCategoryMismatch(q, currentCat.id);
   if (mismatch) {
-    const msg = `Hold on — you're asking about <strong>${mismatch.name}</strong>, while <strong>${currentCat.name}</strong> is selected. Margin, MOQ, and compliance math are totally different.<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${mismatch.id}')">Switch to ${mismatch.name}</button>`;
-    chatHistory.push({ role: "mentor", isHtml: true, text: msg });
-    localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+    const msg = `<p>Wait, you are asking about <strong>${escapeHtml(mismatch.name)}</strong>, while <strong>${escapeHtml(currentCat.name)}</strong> is selected. Margin and channel math are totally different.</p><button class="switch-cat-btn" onclick="switchCategoryFromChat('${mismatch.id}')">Switch to ${escapeHtml(mismatch.name)}</button>`;
+    session.messages.push({ role: "mentor", isHtml: true, text: msg });
+    saveSessions();
     renderChat();
     return;
   }
 
   const sendBtn = document.getElementById("sendBtn");
   sendBtn.disabled = true;
-  sendBtn.textContent = "Thinking...";
+  sendBtn.innerHTML = "<span>Thinking...</span>";
 
   let reply = "";
   let apiErrorDetail = "";
   let isHtml = false;
   let succeeded = false;
+
   try {
     const res = await fetch("/api/mentor", {
       method: "POST",
@@ -403,7 +592,7 @@ async function sendQuestion(q) {
         categoryId: currentCat.id,
         userId: currentUser?.email || null,
         brandName: currentUser?.brand || "Founder",
-        history: chatHistory.slice(-7, -1),
+        history: session.messages.slice(-7, -1),
         attachments: attachedNow
       })
     });
@@ -422,7 +611,7 @@ async function sendQuestion(q) {
             localStorage.setItem("d2c_custom_categories", JSON.stringify(customCategories));
             initCategorySelect();
           }
-          reply = formatMarkdown(reply) + `<br/><button class="switch-cat-btn" onclick="switchCategoryFromChat('${newCat.id}')">Switch to ${newCat.name}</button>`;
+          reply = formatMarkdown(reply) + `<button class="switch-cat-btn" onclick="switchCategoryFromChat('${newCat.id}')">Switch to ${escapeHtml(newCat.name)}</button>`;
           isHtml = true;
         } catch (_) {}
       }
@@ -434,9 +623,8 @@ async function sendQuestion(q) {
   }
 
   sendBtn.disabled = false;
-  sendBtn.textContent = "Ask ✦";
+  sendBtn.innerHTML = "<span>Ask ✦</span>";
 
-  // Only count successful AI replies toward the 5 free tries
   if (succeeded && !currentUser) {
     const guestTries = Number(localStorage.getItem("d2c_guest_tries") || "0");
     localStorage.setItem("d2c_guest_tries", String(guestTries + 1));
@@ -445,15 +633,80 @@ async function sendQuestion(q) {
 
   if (!reply) {
     const diag = apiErrorDetail ? `\n\n*(API Status: ${apiErrorDetail})*` : "";
-    reply = `Could not reach the live AI right now—**this attempt was not counted against your free tries**.${diag}\n\nWait a few seconds and hit **Ask ✦** again.`;
+    reply = `Could not reach the live AI right now. **This attempt was not counted against your free tries.**${diag}\n\nWait a few seconds and hit **Ask ✦** again.`;
   }
 
-  chatHistory.push({ role: "mentor", text: reply, isHtml });
-  localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+  session.messages.push({ role: "mentor", text: reply, isHtml });
+  session.updatedAt = Date.now();
+  saveSessions();
   renderChat();
 }
 
 // Event Wiring
+document.getElementById("openSidebarBtn").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.toggle("collapsed");
+});
+document.getElementById("closeSidebarBtn").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.add("collapsed");
+});
+
+document.getElementById("newChatBtn").addEventListener("click", createNewSession);
+
+document.getElementById("sessionList").addEventListener("click", (e) => {
+  const delId = e.target.dataset.del;
+  if (delId) {
+    e.stopPropagation();
+    sessions = sessions.filter((s) => s.id !== delId);
+    if (!sessions.length) {
+      sessions = [{ id: "sess_" + Date.now(), title: "New Conversation", categoryId: currentCat.id, updatedAt: Date.now(), messages: [] }];
+    }
+    if (activeSessionId === delId) activeSessionId = sessions[0].id;
+    saveSessions();
+    renderSessions();
+    renderChat();
+    return;
+  }
+  const item = e.target.closest(".session-item");
+  if (!item) return;
+  activeSessionId = item.dataset.id;
+  if (window.innerWidth <= 768) document.getElementById("sidebar").classList.add("collapsed");
+  renderSessions();
+  renderChat();
+});
+
+document.getElementById("downloadChatBtn").addEventListener("click", () => {
+  const session = getActiveSession();
+  if (!session?.messages?.length) return;
+  const md = session.messages
+    .map((m) => `### ${m.role === "user" ? (currentUser?.brand || "Founder") : "Pocket Mentor"}\n${m.text.replace(/<[^>]+>/g, "")}\n`)
+    .join("\n---\n\n");
+  const blob = new Blob([md], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `pocket-mentor-${new Date().toISOString().slice(0, 10)}.md`;
+  a.click();
+});
+
+document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+document.getElementById("fileInput").addEventListener("change", async (e) => {
+  for (const file of e.target.files) {
+    if (file.size > 4 * 1024 * 1024) continue;
+    if (file.type.startsWith("image/") || file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      const base64 = await new Promise((res) => {
+        const reader = new FileReader();
+        reader.onload = () => res(reader.result.split(",")[1]);
+        reader.readAsDataURL(file);
+      });
+      pendingAttachments.push({ name: file.name, type: file.type || "application/pdf", base64 });
+    } else {
+      const text = await file.text();
+      pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
+    }
+  }
+  e.target.value = "";
+  renderAttachments();
+});
+
 document.getElementById("stageTabs").addEventListener("click", (e) => {
   if (!e.target.classList.contains("tab")) return;
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
@@ -474,12 +727,11 @@ document.getElementById("authSubmit").addEventListener("click", async () => {
   if (!email) return;
   currentUser = { email, brand };
   localStorage.setItem("d2c_current_user", JSON.stringify(currentUser));
-  chatHistory = JSON.parse(localStorage.getItem(userKey("chat")) || "[]");
   completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+  loadSessions();
   document.getElementById("authModal").classList.add("hidden");
 
-  // Sync saved history from Supabase if local history is empty
-  if (!chatHistory.length) {
+  if (sessions.length === 1 && sessions[0].messages.length === 0) {
     try {
       const r = await fetch("/api/mentor", {
         method: "POST",
@@ -489,8 +741,10 @@ document.getElementById("authSubmit").addEventListener("click", async () => {
       if (r.ok) {
         const d = await r.json();
         if (Array.isArray(d.history) && d.history.length) {
-          chatHistory = d.history.map((row) => ({ role: row.role, text: row.message }));
-          localStorage.setItem(userKey("chat"), JSON.stringify(chatHistory));
+          sessions[0].messages = d.history.map((row) => ({ role: row.role, text: row.message }));
+          const firstU = sessions[0].messages.find((m) => m.role === "user");
+          sessions[0].title = (firstU?.text || "Saved Session").slice(0, 42);
+          saveSessions();
         }
       }
     } catch (_) {}
@@ -498,13 +752,14 @@ document.getElementById("authSubmit").addEventListener("click", async () => {
 
   renderAuth();
   renderStage();
+  renderSessions();
   renderChat();
 });
 
 const chatInput = document.getElementById("chatInput");
 chatInput.addEventListener("input", () => {
   chatInput.style.height = "auto";
-  chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + "px";
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 150) + "px";
 });
 chatInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
@@ -518,7 +773,7 @@ document.getElementById("chatForm").addEventListener("submit", (e) => {
   const q = chatInput.value.trim();
   if (!q && !pendingAttachments.length) return;
   chatInput.value = "";
-  chatInput.style.height = "48px";
+  chatInput.style.height = "36px";
   sendQuestion(q || "Review my attached file(s) and give me your honest critique.");
 });
 
@@ -527,8 +782,13 @@ document.getElementById("starterChips").addEventListener("click", (e) => {
   sendQuestion(e.target.dataset.prompt);
 });
 
+if (window.innerWidth <= 768) {
+  document.getElementById("sidebar").classList.add("collapsed");
+}
+loadSessions();
 initCategorySelect();
 renderStage();
 calcEcon();
 renderAuth();
+renderSessions();
 renderChat();

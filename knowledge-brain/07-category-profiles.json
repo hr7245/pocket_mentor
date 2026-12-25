@@ -5,7 +5,7 @@
       "name": "Beauty, Skincare & Personal Care",
       "target_gross_margin_pct": [60, 75],
       "typical_rto_return_pct": [8, 15],
-      "recommended_first_moq": "200–500 units",
+      "recommended_first_moq": "200-500 units",
       "compliance_checklist": [
         "Cosmetic manufacturing/import license",
         "Full ingredient list & batch/expiry labeling",
@@ -18,7 +18,7 @@
       "name": "Packaged Food, Beverages & Snacks",
       "target_gross_margin_pct": [50, 65],
       "typical_rto_return_pct": [5, 12],
-      "recommended_first_moq": "300–500 units",
+      "recommended_first_moq": "300-500 units",
       "compliance_checklist": [
         "Food safety registration (FSSAI / FDA)",
         "Nutritional facts, allergens & shelf-life testing",
@@ -27,11 +27,37 @@
       "top_acquisition_channel": "Local pop-ups, tasting samples + WhatsApp reorder loops"
     },
     {
+      "id": "restaurants_qsr",
+      "name": "Restaurants, Cafes & QSR",
+      "target_gross_margin_pct": [60, 72],
+      "typical_rto_return_pct": [2, 6],
+      "recommended_first_moq": "50-100 daily covers (target payback < 18 mo)",
+      "compliance_checklist": [
+        "FSSAI food license & municipal health trade license",
+        "Fire safety NOC & GST registration",
+        "Food waste / hygiene SOPs"
+      ],
+      "top_acquisition_channel": "High-footfall site selection + hyperlocal sampling & Zomato/Swiggy"
+    },
+    {
+      "id": "manufacturing_b2b",
+      "name": "Manufacturing & Industrial Goods",
+      "target_gross_margin_pct": [28, 45],
+      "typical_rto_return_pct": [1, 5],
+      "recommended_first_moq": "Pilot batch / anchor B2B PO first",
+      "compliance_checklist": [
+        "Factory/MSME registration & pollution clearance",
+        "BIS / ISO quality standards & GST input credit",
+        "Working capital & 30-60 day credit terms check"
+      ],
+      "top_acquisition_channel": "Direct B2B outreach + distributor / stockist contracts"
+    },
+    {
       "id": "apparel_fashion",
       "name": "Apparel, Footwear & Fashion",
       "target_gross_margin_pct": [55, 70],
       "typical_rto_return_pct": [18, 28],
-      "recommended_first_moq": "50–150 units per size/color (keep SKUs minimal)",
+      "recommended_first_moq": "50-150 units per size/color",
       "compliance_checklist": [
         "Wash-care & fabric composition labels",
         "Clear size chart with model measurements"
@@ -39,11 +65,23 @@
       "top_acquisition_channel": "Founder styling Reels/TikToks + micro-creator try-on hauls"
     },
     {
+      "id": "offline_retail",
+      "name": "Offline Retail & Boutiques",
+      "target_gross_margin_pct": [50, 65],
+      "typical_rto_return_pct": [2, 8],
+      "recommended_first_moq": "Curated 20-30 hero SKUs (low dead stock)",
+      "compliance_checklist": [
+        "Shop & Establishment Act license",
+        "GST registration & clear exchange policy"
+      ],
+      "top_acquisition_channel": "Neighborhood footfall + Instagram/WhatsApp local discovery"
+    },
+    {
       "id": "home_lifestyle",
       "name": "Home, Kitchen & Lifestyle",
       "target_gross_margin_pct": [55, 68],
       "typical_rto_return_pct": [8, 15],
-      "recommended_first_moq": "100–300 units",
+      "recommended_first_moq": "100-300 units",
       "compliance_checklist": [
         "Drop-test packaging for fragile items",
         "Material safety (BPA-free / food-safe if kitchenware)"
@@ -51,11 +89,24 @@
       "top_acquisition_channel": "Aesthetic unboxing videos + Pinterest/Instagram Reels"
     },
     {
+      "id": "supplements_wellness",
+      "name": "Health, Wellness & Supplements",
+      "target_gross_margin_pct": [65, 80],
+      "typical_rto_return_pct": [8, 15],
+      "recommended_first_moq": "300-500 units",
+      "compliance_checklist": [
+        "Nutraceutical / FSSAI / FDA compliance",
+        "Lab-tested COA (Certificate of Analysis) per batch",
+        "Avoid illegal medical/cure claims in ads"
+      ],
+      "top_acquisition_channel": "Educational content + 30/60-day replenishment"
+    },
+    {
       "id": "pet_care",
       "name": "Pet Care & Supplies",
       "target_gross_margin_pct": [55, 70],
       "typical_rto_return_pct": [6, 12],
-      "recommended_first_moq": "200–400 units",
+      "recommended_first_moq": "200-400 units",
       "compliance_checklist": [
         "Pet food/supplement safety & ingredient disclosure",
         "Non-toxic material certification for toys"
@@ -63,29 +114,40 @@
       "top_acquisition_channel": "Pet-parent communities + cute UGC challenges"
     },
     {
-      "id": "supplements_wellness",
-      "name": "Health, Wellness & Supplements",
-      "target_gross_margin_pct": [65, 80],
-      "typical_rto_return_pct": [8, 15],
-      "recommended_first_moq": "300–500 units",
-      "compliance_checklist": [
-        "Nutraceutical / FSSAI / FDA compliance",
-        "Lab-tested COA (Certificate of Analysis) per batch",
-        "Avoid illegal medical/cure claims in ads"
-      ],
-      "top_acquisition_channel": "Educational content + 30/60-day subscription/replenishment"
-    },
-    {
       "id": "gadgets_electronics",
       "name": "Consumer Gadgets & Accessories",
       "target_gross_margin_pct": [45, 60],
       "typical_rto_return_pct": [10, 18],
-      "recommended_first_moq": "100–300 units",
+      "recommended_first_moq": "100-300 units",
       "compliance_checklist": [
         "Safety certifications (BIS / CE / FCC / RoHS)",
-        "Clear 6–12 month warranty & replacement policy"
+        "Clear 6-12 month warranty & replacement policy"
       ],
-      "top_acquisition_channel": "Tech/desk-setup YouTube Shorts & problem-solving demos"
+      "top_acquisition_channel": "Tech/desk-setup Shorts + problem-solving demos"
+    },
+    {
+      "id": "services_agencies",
+      "name": "Services, Clinics & Agencies",
+      "target_gross_margin_pct": [60, 80],
+      "typical_rto_return_pct": [0, 5],
+      "recommended_first_moq": "Standardize SOPs before hiring",
+      "compliance_checklist": [
+        "Service SLA contracts & GST invoicing",
+        "Staff SOPs to control variability & quality"
+      ],
+      "top_acquisition_channel": "Referrals, founder case studies & LinkedIn outbound"
+    },
+    {
+      "id": "saas_digital",
+      "name": "Software, SaaS & Digital Products",
+      "target_gross_margin_pct": [75, 90],
+      "typical_rto_return_pct": [0, 5],
+      "recommended_first_moq": "Validate with 10 paying pilots first",
+      "compliance_checklist": [
+        "Privacy policy, terms & GST/payment gateway",
+        "Data security & refund policy"
+      ],
+      "top_acquisition_channel": "Product-led demos, founder content & direct outreach"
     }
   ]
 }

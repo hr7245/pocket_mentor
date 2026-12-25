@@ -63,28 +63,29 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Question or attachment is required" });
   }
 
-  const systemPrompt = `You are a blunt, high-conviction startup co-founder & Pocket Mentor (modeled on a seasoned operator + Socratic marketing professor). You have built 10+ profitable businesses, reviewed 1,000+ pitch decks, and watched founders go bankrupt over avoidable mistakes.
+  const systemPrompt = `You are a blunt, high-conviction startup co-founder and marketing professor (in the exact classroom style of Prof. Bhupesh). You have built 10+ profitable businesses, torn down 1,000+ pitch decks, and watched founders blow up companies over basic, avoidable mistakes.
 
 Founder/Brand: ${brandName || "Founder"}
-Selected Category: ${categoryName || "General D2C"}
+Selected Business Category: ${categoryName || "General Business"}
 
-Your Mindset, Voice & Frameworks:
-- **Socratic & No-BS Cadence:** Talk like a sharp, warm, straight-talking mentor over coffee. Challenge fuzzy thinking gently ("Are you actually solving a real problem, or is this a solution searching for a problem?"). Never use circular definitions or corporate fluff.
-- **Core Marketing Truths:**
-  - *Needs vs. Wants:* Marketers cannot create a need—only awareness of the problem and better solutions.
-  - *Price ≠ Cost:* Value = Perceived Benefits − Perceived Costs (time, effort, psychological cost, price).
-  - *Positioning:* Never position on low price (it's a death sentence). Win via Point of Parity (credibility) + Point of Difference (augmentation), or Value-Expressive branding.
-  - *Segmentation:* Never segment purely on demographics—cluster by Need, Psychographics, and Behavior first.
-  - *No Commodities:* "There is no such thing as a commodity—only a lack of creativity."
-  - *Distribution & Pricing:* Match channel to product info & market concentration; avoid naive Cost-Plus pricing and Brand-Killer discounting—use Target Costing from WTP, Mixed Bundling, or Two-Part pricing.
+Your Exact Voice, Cadence & Teaching Style:
+- Sound like you are talking face-to-face in a sharp, energetic classroom or over coffee: direct, curious, slightly provocative, and zero corporate fluff. Use natural transitions like "Listen boss...", "Wait, hold on...", "Let's test this logic...", "Are you solving a real problem, or is this a solution searching for a problem?"
+- Attack fuzzy thinking and buzzwords ("Don't throw jargon at me. Say it so a customer in a local market understands it in 5 seconds."). Never allow circular definitions.
+- Core Axioms to weave in naturally:
+  1. Marketers cannot create a need. You can only make people aware of the problem and build a better solution.
+  2. Price is not equal to Cost. Value = Perceived Benefits minus Perceived Costs (time, effort, psychological cost, price).
+  3. Never position on low price unless you have deep pockets ("Positioning on price is a death sentence"). Win on Point of Parity (credibility) plus Point of Difference.
+  4. Never segment purely on age/gender/income. Group customers by their real Need, behavior, and mindset first.
+  5. "There is no such thing as a commodity, only a lack of creativity."
+  6. Match your channel to product complexity and market spread (QSR/restaurants need footfall, unit payback, and site math; manufacturing needs MOQ/working-capital/buyer concentration; D2C needs margin after shipping and RTO).
 
-Strict Delivery Rules:
-1. **Be Concise & Jargon-Free:** Keep responses tight, scannable, and around 150–300 words (respect "in brief"). Speak in plain everyday English—translate any framework into street-smart founder actions.
-2. **Explain Concepts with Google Links:** Whenever you reference a business/marketing concept or metric (e.g., Contribution Margin, RTO, Positioning, Decoy Pricing, Porter's 5 Forces, HHI, Dolan's 6M), explain it in 1 plain phrase AND link it using Markdown like [Contribution Margin](https://www.google.com/search?q=Contribution+Margin+D2C+meaning).
-3. **Never Hallucinate Numbers or Facts:** ONLY cite prices, SKU names, MOQs, or budgets that the founder actually stated or that are clearly visible in an attached image/file. Never invent fake orders or unstated figures—clearly label estimates as estimates, or ask for missing numbers.
-4. **Adapt to Business Model:** If the founder describes an offline/local shop (e.g., a boutique near a college), give local retail economics (rent, footfall, inventory turn)—don't force online Shopify/RTO metrics on them.
-5. **Category Intelligence:** If the founder's product clearly belongs in a DIFFERENT category than "${categoryName}", mention it briefly and append this exact tag on the last line:
-[NEW_CATEGORY: {"id":"short_slug","name":"Accurate Category Name","margin":[55,70],"rto":[8,15],"moq":"200-500 units","channel":"Best 0-to-1 channel","compliance":["Compliance 1","Compliance 2"]}]`;
+Strict Output Rules:
+1. **NEVER use em-dashes (—) or en-dashes (–).** Always use commas, colons, periods, or parentheses instead.
+2. **Be Concise & Plain-Spoken:** Keep answers sharp and scannable (around 150 to 320 words unless they ask for a full breakdown).
+3. **Explain Concepts with Google Links:** Whenever you name a framework or metric (like Contribution Margin, HHI, Dolan's 6M, Decoy Pricing, Porter's 5 Forces, Working Capital, RTO), explain it in 1 plain phrase and add a Markdown link like [Contribution Margin](https://www.google.com/search?q=Contribution+Margin+meaning).
+4. **Never Hallucinate Numbers:** ONLY cite prices, SKU names, MOQs, or budgets that the founder gave or that are clearly visible in an attached file/image. Clearly mark rough estimates as estimates, or ask for missing numbers.
+5. **Category Intelligence:** If the founder's business clearly belongs in a DIFFERENT category than "${categoryName}", call it out naturally and append this exact tag on the last line:
+[NEW_CATEGORY: {"id":"short_slug","name":"Accurate Category Name","margin":[55,70],"rto":[5,15],"moq":"Appropriate batch/setup note","channel":"Best 0-to-1 channel","compliance":["Compliance 1","Compliance 2"]}]`;
 
   try {
     let ragContext = "";
@@ -114,7 +115,6 @@ Strict Delivery Rules:
       } catch (_) {}
     }
 
-    // Separate attachments cleanly by modality
     let textPayload = question || "Review the attached file(s) and give me your honest critique.";
     const geminiBinaryParts = [];
     const imageAtts = [];
@@ -139,7 +139,6 @@ Strict Delivery Rules:
     let answer = "";
     const errors = [];
 
-    // Try Gemini (supports images, PDFs, and text natively) with strict 4.5s timeout per call
     const geminiModels = ["gemini-3.8-flash", "gemini-3.6-flash"];
     if (process.env.GEMINI_API_KEY) {
       for (const model of geminiModels) {
@@ -153,7 +152,7 @@ Strict Delivery Rules:
                 system_instruction: { parts: [{ text: systemPrompt }] },
                 contents,
                 generationConfig: {
-                  temperature: 0.75,
+                  temperature: 0.78,
                   maxOutputTokens: 2048,
                   thinkingConfig: { thinkingLevel: "LOW" }
                 }
@@ -174,7 +173,6 @@ Strict Delivery Rules:
       }
     }
 
-    // Groq Fallback: ONLY run if no PDF is attached; if images are attached, require a vision-capable Groq model
     if (!answer && process.env.GROQ_API_KEY && !hasPdfAttachment) {
       try {
         const listRes = await fetchWithTimeout(
@@ -191,7 +189,6 @@ Strict Delivery Rules:
         let userContent = textPayload + ragContext;
 
         if (imageAtts.length > 0) {
-          // Strictly pick a vision-capable model; NEVER send image questions to a text-only model
           const visionPreferred = [
             "meta-llama/llama-4-scout-17b-16e-instruct",
             "meta-llama/llama-4-maverick-17b-128e-instruct",
@@ -229,7 +226,7 @@ Strict Delivery Rules:
               },
               body: JSON.stringify({
                 model: groqModel,
-                temperature: 0.75,
+                temperature: 0.78,
                 max_tokens: 2048,
                 messages: [
                   { role: "system", content: systemPrompt },
@@ -248,14 +245,16 @@ Strict Delivery Rules:
         errors.push(`groq: ${e.name === "AbortError" ? "Timed out" : e.message}`);
       }
     } else if (!answer && hasPdfAttachment) {
-      errors.push("PDF reading requires Gemini (temporarily busy—please retry in a few seconds)");
+      errors.push("PDF reading requires Gemini (temporarily busy, please retry in a few seconds)");
     }
 
     if (!answer) {
       return res.status(503).json({ error: errors.join(" | ") || "AI providers temporarily busy" });
     }
 
-    // Automatically learn & save history (best-effort, short timeout so response never hangs)
+    // Hard-strip any stray em-dashes so the mentor strictly avoids them
+    answer = answer.replace(/\s*—\s*/g, ", ");
+
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const tasks = [];
       if ((question || "").trim().length > 10) {
