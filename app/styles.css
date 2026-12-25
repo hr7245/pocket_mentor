@@ -212,6 +212,20 @@ body {
   cursor: pointer;
 }
 .logout-btn:hover { border-color: var(--accent-red); color: var(--accent-red); }
+.legal-links {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.25rem;
+}
+.legal-links a {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+}
+.legal-links a:hover { color: var(--ink); text-decoration: underline; }
 
 /* Main Panel */
 .main-panel {

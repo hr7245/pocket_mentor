@@ -343,6 +343,13 @@ async function syncHistoryFromSupabase() {
         localStorage.setItem(userKey("biz"), JSON.stringify(d.profile.business_context));
         applyBizProfile(d.profile.business_context);
       }
+      if (d.profile.plan) {
+        updateTriesPill({
+          plan: d.profile.plan,
+          used: Number(d.profile.queries_used || 0),
+          limit: Number(d.profile.query_limit || 15)
+        });
+      }
       if (d.profile.category_id) {
         setCategory(d.profile.category_id, false);
       }
@@ -539,13 +546,26 @@ function formatMarkdown(text) {
   return html;
 }
 
-function updateTriesPill() {
+function updateTriesPill(serverQuota = null) {
   const pill = document.getElementById("triesPill");
   if (!pill) return;
-  pill.classList.toggle("hidden", !!currentUser);
-  if (!currentUser) {
-    const used = Number(localStorage.getItem("d2c_guest_tries") || "0");
-    pill.textContent = `${Math.max(0, 5 - used)} FREE TRIES LEFT`;
+  if (serverQuota?.plan === "pro") {
+    pill.classList.add("hidden");
+    return;
+  }
+  if (currentUser) {
+    if (serverQuota) {
+      const left = Math.max(0, serverQuota.limit - serverQuota.used);
+      pill.textContent = `${left} FREE QUERIES LEFT`;
+      pill.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+    }
+  } else {
+    const used = serverQuota ? serverQuota.used : Number(localStorage.getItem("d2c_guest_tries") || "0");
+    const limit = serverQuota ? serverQuota.limit : 5;
+    pill.textContent = `${Math.max(0, limit - used)} FREE TRIES LEFT`;
+    pill.classList.remove("hidden");
   }
 }
 
@@ -914,9 +934,16 @@ async function sendQuestion(q) {
       })
     });
     const data = await res.json();
-    if (res.ok && data.answer) {
+    if (res.status === 402) {
+      if (data.quota) updateTriesPill(data.quota);
+      if (data.code === "GUEST_QUOTA_EXCEEDED") {
+        document.getElementById("authModal").classList.remove("hidden");
+      }
+      reply = data.error || "Free tier limit reached. Sign in or upgrade to continue.";
+    } else if (res.ok && data.answer) {
       reply = data.answer;
       succeeded = true;
+      if (data.quota) updateTriesPill(data.quota);
 
       // Auto-sync financial numbers & business context extracted from chat into Toolkit & Profile
       const syncBadges = [];

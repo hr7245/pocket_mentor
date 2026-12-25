@@ -1,6 +1,17 @@
 // Serverless function for Vercel (/api/mentor)
 // Env vars: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, (optional) GROQ_API_KEY
 
+import crypto from "crypto";
+
+const GUEST_FREE_LIMIT = 5;
+const USER_FREE_LIMIT = 15;
+
+function getIpHash(req) {
+  const fwd = req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown";
+  const ip = String(fwd).split(",")[0].trim();
+  return crypto.createHash("sha256").update(ip + "_pocketmentor").digest("hex").slice(0, 24);
+}
+
 const stripHtml = (s = "") =>
   String(s)
     .replace(/<br\s*\/?>/gi, "\n")
@@ -265,6 +276,61 @@ Strict Output Rules:
       Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`
     };
 
+    // Server-side quota enforcement (cannot be bypassed via Incognito or localStorage)
+    let verifiedUser = null;
+    let currentQuota = { plan: "guest", used: 0, limit: GUEST_FREE_LIMIT };
+    const ipHash = getIpHash(req);
+
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+      if (accessToken) {
+        verifiedUser = await verifySupabaseUser(accessToken);
+        if (verifiedUser) {
+          const userHeaders = {
+            apikey: process.env.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${accessToken}`
+          };
+          const pRes = await fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/profiles?id=eq.${verifiedUser.id}&select=plan,queries_used,query_limit`,
+            { headers: userHeaders },
+            2000
+          );
+          const pRows = await pRes.json();
+          const prof = Array.isArray(pRows) ? pRows[0] : null;
+          const plan = prof?.plan || "free";
+          const used = Number(prof?.queries_used || 0);
+          const limit = Number(prof?.query_limit || USER_FREE_LIMIT);
+          currentQuota = { plan, used, limit };
+          if (plan !== "pro" && used >= limit) {
+            return res.status(402).json({
+              error: "Free tier limit reached. Upgrade to Pro for unlimited mentor chats & deck roasts.",
+              code: "QUOTA_EXCEEDED",
+              quota: currentQuota
+            });
+          }
+        }
+      }
+
+      if (!verifiedUser) {
+        try {
+          const gRes = await fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/guest_usage?ip_hash=eq.${ipHash}&select=queries_used`,
+            { headers: sbHeaders },
+            2000
+          );
+          const gRows = await gRes.json();
+          const used = Number((Array.isArray(gRows) && gRows[0]?.queries_used) || 0);
+          currentQuota = { plan: "guest", used, limit: GUEST_FREE_LIMIT };
+          if (used >= GUEST_FREE_LIMIT) {
+            return res.status(402).json({
+              error: "Your 5 free guest tries are used. Sign in to unlock 10 more free queries and sync your memory.",
+              code: "GUEST_QUOTA_EXCEEDED",
+              quota: currentQuota
+            });
+          }
+        } catch (_) {}
+      }
+    }
+
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && question) {
       try {
         const matchRes = await fetchWithTimeout(
@@ -455,35 +521,68 @@ Strict Output Rules:
         );
       }
 
-      // RLS-protected Chat History: verify JWT and write as authenticated user
-      if (accessToken) {
-        const verifiedUser = await verifySupabaseUser(accessToken);
-        if (verifiedUser) {
-          const userHeaders = {
-            "Content-Type": "application/json",
-            apikey: process.env.SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${accessToken}`
-          };
-          tasks.push(
-            fetchWithTimeout(
-              `${process.env.SUPABASE_URL}/rest/v1/chat_history`,
-              {
-                method: "POST",
-                headers: userHeaders,
-                body: JSON.stringify([
-                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "user", message: question || "[Attachment]" },
-                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "mentor", message: cleanAnswerForStorage }
-                ])
-              },
-              2000
-            )
-          );
-        }
+      // Increment server-side quota ONLY after a successful AI response
+      if (verifiedUser) {
+        const nextUsed = currentQuota.used + 1;
+        currentQuota.used = nextUsed;
+        const userHeaders = {
+          "Content-Type": "application/json",
+          apikey: process.env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          Prefer: "resolution=merge-duplicates"
+        };
+        tasks.push(
+          fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/profiles`,
+            {
+              method: "POST",
+              headers: userHeaders,
+              body: JSON.stringify({
+                id: verifiedUser.id,
+                email: verifiedUser.email,
+                queries_used: nextUsed
+              })
+            },
+            2000
+          )
+        );
+        tasks.push(
+          fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/chat_history`,
+            {
+              method: "POST",
+              headers: userHeaders,
+              body: JSON.stringify([
+                { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "user", message: question || "[Attachment]" },
+                { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "mentor", message: cleanAnswerForStorage }
+              ])
+            },
+            2000
+          )
+        );
+      } else {
+        const nextGuestUsed = currentQuota.used + 1;
+        currentQuota.used = nextGuestUsed;
+        tasks.push(
+          fetchWithTimeout(
+            `${process.env.SUPABASE_URL}/rest/v1/guest_usage`,
+            {
+              method: "POST",
+              headers: { ...sbHeaders, Prefer: "resolution=merge-duplicates" },
+              body: JSON.stringify({
+                ip_hash: ipHash,
+                queries_used: nextGuestUsed,
+                updated_at: new Date().toISOString()
+              })
+            },
+            2000
+          )
+        );
       }
       await Promise.allSettled(tasks);
     }
 
-    return res.status(200).json({ answer });
+    return res.status(200).json({ answer, quota: currentQuota });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

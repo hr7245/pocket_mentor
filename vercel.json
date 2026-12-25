@@ -1,6 +1,9 @@
 {
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/privacy", "destination": "/app/privacy.html" },
+    { "source": "/terms", "destination": "/app/terms.html" },
+    { "source": "/refunds", "destination": "/app/refunds.html" },
     { "source": "/(.*)", "destination": "/app/$1" }
   ]
 }

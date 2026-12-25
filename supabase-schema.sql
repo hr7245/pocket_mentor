@@ -11,13 +11,28 @@ create table profiles (
   completed_stages jsonb default '{}'::jsonb,
   econ_preset jsonb default '{}'::jsonb,
   business_context jsonb default '{}'::jsonb,
+  plan text default 'free',
+  queries_used int default 0,
+  query_limit int default 15,
   created_at timestamp with time zone default timezone('utc'::text, now())
 );
 alter table profiles add column if not exists business_context jsonb default '{}'::jsonb;
+alter table profiles add column if not exists plan text default 'free';
+alter table profiles add column if not exists queries_used int default 0;
+alter table profiles add column if not exists query_limit int default 15;
 alter table profiles enable row level security;
 create policy "Users can view own profile" on profiles for select using (auth.uid() = id);
 create policy "Users can insert own profile" on profiles for insert with check (auth.uid() = id);
 create policy "Users can update own profile" on profiles for update using (auth.uid() = id);
+
+-- 1c. Server-Side Guest Trial Quota (prevents Incognito / localStorage bypass)
+create table if not exists guest_usage (
+  ip_hash text primary key,
+  queries_used int default 0,
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+alter table guest_usage disable row level security;
+grant select, insert, update on guest_usage to anon;
 
 -- 1b. Multi-Session Metadata (syncs session titles & categories across devices)
 create table if not exists chat_sessions (
