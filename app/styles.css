@@ -495,6 +495,21 @@ select:focus, input:focus, textarea:focus {
   padding: 0.45rem 0.85rem;
   cursor: pointer;
 }
+.sync-pill {
+  display: inline-block;
+  margin-top: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.55rem;
+  border-radius: 3px;
+  background: var(--white);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent-green);
+  color: var(--ink);
+}
 
 /* Composer Dock (Swiss Joined Bar) */
 .composer-dock {

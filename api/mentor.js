@@ -251,7 +251,11 @@ Strict Output Rules:
 2. **Be Concise & Plain-Spoken:** Keep answers sharp and scannable (around 150 to 320 words unless they ask for a full breakdown).
 3. **Explain Concepts with Google Links:** Whenever you name a framework or metric (like Contribution Margin, HHI, Dolan's 6M, Decoy Pricing, Porter's 5 Forces, Working Capital, RTO), explain it in 1 plain phrase and add a Markdown link like [Contribution Margin](https://www.google.com/search?q=Contribution+Margin+meaning).
 4. **Never Hallucinate Numbers:** ONLY cite prices, SKU names, MOQs, or budgets that the founder gave or that are clearly visible in an attached file/image. Clearly mark rough estimates as estimates, or ask for missing numbers.
-5. **Category Fit:** Only use the 12 standard categories (never invent fake categories). If the founder's business clearly belongs in a different standard category than "${categoryName}", briefly suggest switching to it.`;
+5. **Category Fit:** Only use the 12 standard categories (never invent fake categories). If the founder's business clearly belongs in a different standard category than "${categoryName}", briefly suggest switching to it.
+6. **Proactive Challenge Mode:** If the founder proposes a premature or cash-burning move (e.g., running Meta ads before 50 organic sales, ordering 1,000+ MOQ on Day 1, hiring an agency, or competing on low price), challenge that assumption directly with 1 sharp diagnostic question before giving the execution steps.
+7. **Live Financial Guardrails (Auto-Sync Toolkit):** Whenever the founder shares concrete unit economics numbers (selling price, COGS, shipping, RTO %, ad spend/CAC) or budget/stage in chat, append these exact tags on separate lines at the very end (omit any key not stated or computed):
+[SYNC_ECON: {"price":599,"cogs":120,"shipping":70,"rto":15,"cpp":200}]
+[SYNC_BIZ: {"budget":"₹3L","targetMrp":"₹599","landedCogs":"₹120"}]`;
 
   try {
     let ragContext = "";
@@ -423,6 +427,10 @@ Strict Output Rules:
     }
 
     answer = answer.replace(/\s*—\s*/g, ", ");
+    const cleanAnswerForStorage = answer
+      .replace(/\[SYNC_ECON:\s*\{[\s\S]*?\}\]/g, "")
+      .replace(/\[SYNC_BIZ:\s*\{[\s\S]*?\}\]/g, "")
+      .trim();
 
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const tasks = [];
@@ -437,7 +445,7 @@ Strict Output Rules:
               headers: sbHeaders,
               body: JSON.stringify({
                 question: question.trim(),
-                answer: answer.trim(),
+                answer: cleanAnswerForStorage,
                 category_id: categoryId || "general",
                 is_approved: false
               })
@@ -464,7 +472,7 @@ Strict Output Rules:
                 headers: userHeaders,
                 body: JSON.stringify([
                   { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "user", message: question || "[Attachment]" },
-                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "mentor", message: answer }
+                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "mentor", message: cleanAnswerForStorage }
                 ])
               },
               2000

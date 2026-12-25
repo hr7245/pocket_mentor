@@ -917,6 +917,40 @@ async function sendQuestion(q) {
     if (res.ok && data.answer) {
       reply = data.answer;
       succeeded = true;
+
+      // Auto-sync financial numbers & business context extracted from chat into Toolkit & Profile
+      const syncBadges = [];
+      const econMatch = reply.match(/\[SYNC_ECON:\s*(\{[\s\S]*?\})\]/);
+      if (econMatch) {
+        reply = reply.replace(econMatch[0], "").trim();
+        try {
+          const parsedEcon = JSON.parse(econMatch[1]);
+          const mergedEcon = { ...getEconValues(), ...parsedEcon };
+          applyEconValues(mergedEcon);
+          localStorage.setItem(userKey("econ"), JSON.stringify(mergedEcon));
+          pushSyncState({ profile: { econ_preset: mergedEcon } });
+          if (parsedEcon.price) syncBadges.push(`SP ${parsedEcon.price}`);
+          if (parsedEcon.cogs) syncBadges.push(`COGS ${parsedEcon.cogs}`);
+        } catch (_) {}
+      }
+
+      const bizMatch = reply.match(/\[SYNC_BIZ:\s*(\{[\s\S]*?\})\]/);
+      if (bizMatch) {
+        reply = reply.replace(bizMatch[0], "").trim();
+        try {
+          const parsedBiz = JSON.parse(bizMatch[1]);
+          const mergedBiz = { ...getBizProfile(), ...parsedBiz };
+          applyBizProfile(mergedBiz);
+          localStorage.setItem(userKey("biz"), JSON.stringify(mergedBiz));
+          pushSyncState({ profile: { business_context: mergedBiz } });
+          if (parsedBiz.budget && !syncBadges.length) syncBadges.push(`Budget ${parsedBiz.budget}`);
+        } catch (_) {}
+      }
+
+      if (syncBadges.length) {
+        reply = formatMarkdown(reply) + `<div class="sync-pill">✓ Auto-synced to Toolkit (${escapeHtml(syncBadges.join(" · "))})</div>`;
+        isHtml = true;
+      }
     } else if (data?.error) {
       apiErrorDetail = data.error;
     }
