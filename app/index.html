@@ -93,17 +93,20 @@
     </div>
   </div>
 
-  <!-- Sign-In Modal -->
+  <!-- Sign-In Modal (Real Supabase Auth: Google + Email Magic Link) -->
   <div id="authModal" class="modal hidden">
     <div class="modal-card">
       <span class="pill-orange">Save Your Founder Memory</span>
       <h3>Sign in to continue</h3>
-      <p class="subtitle">Keep your past chats, brand context, and unit math synced across sessions.</p>
-      <input type="text" id="authEmail" placeholder="Email, Phone, or Google ID" />
-      <input type="text" id="authBrand" placeholder="Brand or Business Name" />
+      <p class="subtitle">Verified login keeps your chats private and synced across devices.</p>
+      <input type="text" id="authBrand" placeholder="Brand or Business Name (optional)" />
+      <button id="googleAuthBtn" type="button" class="auth-btn full-width">Continue with Google</button>
+      <div class="auth-divider"><span>OR EMAIL MAGIC LINK</span></div>
+      <input type="email" id="authEmail" placeholder="founder@yourbrand.com" />
+      <p id="authStatusMsg" class="auth-status hidden"></p>
       <div class="modal-actions">
         <button id="authCancel" type="button" class="ghost-btn">Cancel</button>
-        <button id="authSubmit" type="button" class="auth-btn">Continue</button>
+        <button id="authSubmit" type="button" class="auth-btn">Send Login Link</button>
       </div>
     </div>
   </div>
@@ -182,6 +185,7 @@
     </div>
   </aside>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>

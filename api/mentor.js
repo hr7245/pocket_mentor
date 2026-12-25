@@ -35,19 +35,65 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   }
 }
 
+// Quality gate: only queue general, text-only, substantive business questions for brain moderation
+function isBrainCandidate(question, attachments) {
+  if (Array.isArray(attachments) && attachments.length > 0) return false;
+  const q = (question || "").trim();
+  if (q.length < 22) return false;
+  if (/^(hi|hello|hey|test|ok|thanks|thank you)\b/i.test(q)) return false;
+  return true;
+}
+
+async function verifySupabaseUser(accessToken) {
+  if (!accessToken || !process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return null;
+  try {
+    const r = await fetchWithTimeout(
+      `${process.env.SUPABASE_URL}/auth/v1/user`,
+      {
+        headers: {
+          apikey: process.env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`
+        }
+      },
+      2500
+    );
+    if (!r.ok) return null;
+    const user = await r.json();
+    return user?.id ? user : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === "GET" && req.query?.mode === "config") {
+    return res.status(200).json({
+      supabaseUrl: process.env.SUPABASE_URL || "",
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY || ""
+    });
+  }
+
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { question, categoryName, categoryId, userId, brandName, history, attachments, mode } = req.body || {};
+  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, mode } = req.body || {};
+  const authHeader = req.headers.authorization || "";
+  const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
-  if (mode === "load_history" && userId && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+  if (mode === "config") {
+    return res.status(200).json({
+      supabaseUrl: process.env.SUPABASE_URL || "",
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY || ""
+    });
+  }
+
+  if (mode === "load_history" && accessToken && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
     try {
       const r = await fetchWithTimeout(
-        `${process.env.SUPABASE_URL}/rest/v1/chat_history?user_id=eq.${encodeURIComponent(userId)}&order=id.asc&limit=40`,
+        `${process.env.SUPABASE_URL}/rest/v1/chat_history?order=id.asc&limit=60`,
         {
           headers: {
             apikey: process.env.SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`
+            Authorization: `Bearer ${accessToken}`
           }
         },
         3000
@@ -103,7 +149,11 @@ Strict Output Rules:
           {
             method: "POST",
             headers: sbHeaders,
-            body: JSON.stringify({ search_query: question, match_count: 4 })
+            body: JSON.stringify({
+              search_query: question,
+              filter_category: categoryId || null,
+              match_count: 5
+            })
           },
           2000
         );
@@ -253,12 +303,13 @@ Strict Output Rules:
       return res.status(503).json({ error: errors.join(" | ") || "AI providers temporarily busy" });
     }
 
-    // Hard-strip any stray em-dashes so the mentor strictly avoids them
     answer = answer.replace(/\s*—\s*/g, ", ");
 
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const tasks = [];
-      if ((question || "").trim().length > 10) {
+
+      // Moderated Brain: queue only clean, general text Q&As with is_approved=false
+      if (isBrainCandidate(question, attachments)) {
         tasks.push(
           fetchWithTimeout(
             `${process.env.SUPABASE_URL}/rest/v1/learned_brain`,
@@ -267,29 +318,40 @@ Strict Output Rules:
               headers: sbHeaders,
               body: JSON.stringify({
                 question: question.trim(),
-                answer: answer.replace(/\[NEW_CATEGORY:[\s\S]*?\]/g, "").trim(),
-                category_id: categoryId || "general"
+                answer: answer.trim(),
+                category_id: categoryId || "general",
+                is_approved: false
               })
             },
             2000
           )
         );
       }
-      if (userId) {
-        tasks.push(
-          fetchWithTimeout(
-            `${process.env.SUPABASE_URL}/rest/v1/chat_history`,
-            {
-              method: "POST",
-              headers: sbHeaders,
-              body: JSON.stringify([
-                { user_id: userId, role: "user", message: question || "[Attachment]" },
-                { user_id: userId, role: "mentor", message: answer }
-              ])
-            },
-            2000
-          )
-        );
+
+      // RLS-protected Chat History: verify JWT and write as authenticated user
+      if (accessToken) {
+        const verifiedUser = await verifySupabaseUser(accessToken);
+        if (verifiedUser) {
+          const userHeaders = {
+            "Content-Type": "application/json",
+            apikey: process.env.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${accessToken}`
+          };
+          tasks.push(
+            fetchWithTimeout(
+              `${process.env.SUPABASE_URL}/rest/v1/chat_history`,
+              {
+                method: "POST",
+                headers: userHeaders,
+                body: JSON.stringify([
+                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "user", message: question || "[Attachment]" },
+                  { user_id: verifiedUser.id, session_id: sessionId || "default", category_id: categoryId || "beauty_skincare", role: "mentor", message: answer }
+                ])
+              },
+              2000
+            )
+          );
+        }
       }
       await Promise.allSettled(tasks);
     }

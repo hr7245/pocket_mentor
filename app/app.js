@@ -180,12 +180,14 @@ const STAGES = {
   ]
 };
 
-// Use the 12 clean standard categories (prevent duplicate or fake auto-created categories)
+// Use the 12 clean standard categories
 localStorage.removeItem("d2c_custom_categories");
 const CATEGORIES = [...DEFAULT_CATEGORIES];
 
-let currentUser = JSON.parse(localStorage.getItem("d2c_current_user") || "null");
-const userKey = (suffix) => `${currentUser ? currentUser.email : "guest"}_${suffix}`;
+let sbClient = null;
+let sbSession = null;
+let currentUser = null;
+const userKey = (suffix) => `${currentUser ? currentUser.id : "guest"}_${suffix}`;
 
 let currentCat = CATEGORIES[0];
 let currentStage = 0;
@@ -193,6 +195,92 @@ let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
 let sessions = [];
 let activeSessionId = null;
 let pendingAttachments = [];
+
+async function initSupabaseAuth() {
+  try {
+    const r = await fetch("/api/mentor?mode=config");
+    if (!r.ok) return;
+    const { supabaseUrl, supabaseAnonKey } = await r.json();
+    if (!supabaseUrl || !supabaseAnonKey || !window.supabase) return;
+
+    sbClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+    const { data } = await sbClient.auth.getSession();
+    await applyAuthSession(data?.session || null);
+
+    sbClient.auth.onAuthStateChange(async (_event, session) => {
+      await applyAuthSession(session || null);
+    });
+  } catch (_) {}
+}
+
+async function applyAuthSession(session) {
+  sbSession = session;
+  if (session?.user) {
+    const brand =
+      session.user.user_metadata?.brand_name ||
+      localStorage.getItem("d2c_pending_brand") ||
+      session.user.user_metadata?.full_name ||
+      session.user.email?.split("@")[0] ||
+      "Founder";
+    currentUser = { id: session.user.id, email: session.user.email, brand };
+    localStorage.removeItem("d2c_pending_brand");
+    completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    loadSessions();
+    await syncHistoryFromSupabase();
+  } else {
+    currentUser = null;
+    completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
+    loadSessions();
+  }
+  renderAuth();
+  renderStage();
+  renderSessions();
+  renderChat();
+}
+
+async function syncHistoryFromSupabase() {
+  if (!sbSession?.access_token) return;
+  try {
+    const r = await fetch("/api/mentor", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sbSession.access_token}`
+      },
+      body: JSON.stringify({ mode: "load_history" })
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!Array.isArray(d.history) || !d.history.length) return;
+
+    const grouped = new Map();
+    for (const row of d.history) {
+      const sid = row.session_id || "default";
+      if (!grouped.has(sid)) {
+        grouped.set(sid, {
+          id: sid,
+          title: "Saved Session",
+          categoryId: row.category_id || currentCat.id,
+          updatedAt: new Date(row.created_at || Date.now()).getTime(),
+          messages: []
+        });
+      }
+      const s = grouped.get(sid);
+      s.messages.push({ role: row.role, text: row.message });
+      if (row.role === "user" && s.title === "Saved Session") {
+        s.title = row.message.slice(0, 42) + (row.message.length > 42 ? "..." : "");
+      }
+    }
+    const remoteSessions = [...grouped.values()].reverse();
+    if (remoteSessions.length) {
+      sessions = remoteSessions;
+      activeSessionId = sessions[0].id;
+      const cat = CATEGORIES.find((c) => c.id === sessions[0].categoryId);
+      if (cat) setCategory(cat.id, false);
+      saveSessions();
+    }
+  } catch (_) {}
+}
 
 // Migrate legacy flat chat array into a session object if present
 function loadSessions() {
@@ -359,6 +447,23 @@ function updateTriesPill() {
   }
 }
 
+function setCategory(catId, updateActiveSession = true) {
+  const found = CATEGORIES.find((c) => c.id === catId);
+  if (!found) return;
+  currentCat = found;
+  const selects = [document.getElementById("categorySelect"), document.getElementById("drawerCategorySelect")].filter(Boolean);
+  selects.forEach((s) => { s.value = currentCat.id; });
+  if (updateActiveSession && sessions.length) {
+    const sess = getActiveSession();
+    if (sess) {
+      sess.categoryId = currentCat.id;
+      saveSessions();
+    }
+  }
+  renderCategory();
+  calcEcon();
+}
+
 function initCategorySelect() {
   const selects = [document.getElementById("categorySelect"), document.getElementById("drawerCategorySelect")].filter(Boolean);
   selects.forEach((sel) => {
@@ -370,12 +475,7 @@ function initCategorySelect() {
       sel.appendChild(opt);
     });
     sel.value = currentCat.id;
-    sel.onchange = (e) => {
-      currentCat = CATEGORIES.find((c) => c.id === e.target.value) || CATEGORIES[0];
-      selects.forEach((s) => { s.value = currentCat.id; });
-      renderCategory();
-      calcEcon();
-    };
+    sel.onchange = (e) => setCategory(e.target.value, true);
   });
   renderCategory();
 }
@@ -585,14 +685,16 @@ async function sendQuestion(q) {
   let succeeded = false;
 
   try {
+    const headers = { "Content-Type": "application/json" };
+    if (sbSession?.access_token) headers.Authorization = `Bearer ${sbSession.access_token}`;
     const res = await fetch("/api/mentor", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         question: q,
         categoryName: currentCat.name,
         categoryId: currentCat.id,
-        userId: currentUser?.email || null,
+        sessionId: session.id,
         brandName: currentUser?.brand || "Founder",
         history: session.messages.slice(-7, -1),
         attachments: attachedNow
@@ -671,6 +773,8 @@ document.getElementById("sessionList").addEventListener("click", (e) => {
   const item = e.target.closest(".session-item");
   if (!item) return;
   activeSessionId = item.dataset.id;
+  const active = getActiveSession();
+  if (active?.categoryId) setCategory(active.categoryId, false);
   if (window.innerWidth <= 768) document.getElementById("sidebar").classList.add("collapsed");
   renderSessions();
   renderChat();
@@ -720,52 +824,45 @@ document.getElementById("stageTabs").addEventListener("click", (e) => {
 document.getElementById("econForm").addEventListener("input", calcEcon);
 document.getElementById("toolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.remove("hidden"));
 document.getElementById("closeToolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.add("hidden"));
-document.getElementById("authBtn").addEventListener("click", () => document.getElementById("authModal").classList.remove("hidden"));
-document.getElementById("logoutBtn").addEventListener("click", () => {
-  currentUser = null;
-  localStorage.removeItem("d2c_current_user");
-  completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
-  loadSessions();
-  renderAuth();
-  renderStage();
-  renderSessions();
-  renderChat();
+document.getElementById("authBtn").addEventListener("click", () => {
+  document.getElementById("authStatusMsg").classList.add("hidden");
+  document.getElementById("authModal").classList.remove("hidden");
+});
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  if (sbClient) await sbClient.auth.signOut();
+  await applyAuthSession(null);
 });
 document.getElementById("authCancel").addEventListener("click", () => document.getElementById("authModal").classList.add("hidden"));
+
+document.getElementById("googleAuthBtn").addEventListener("click", async () => {
+  if (!sbClient) return;
+  const brand = document.getElementById("authBrand").value.trim();
+  if (brand) localStorage.setItem("d2c_pending_brand", brand);
+  await sbClient.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin }
+  });
+});
 
 document.getElementById("authSubmit").addEventListener("click", async () => {
   const email = document.getElementById("authEmail").value.trim();
   const brand = document.getElementById("authBrand").value.trim();
-  if (!email) return;
-  currentUser = { email, brand };
-  localStorage.setItem("d2c_current_user", JSON.stringify(currentUser));
-  completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
-  loadSessions();
-  document.getElementById("authModal").classList.add("hidden");
+  const statusEl = document.getElementById("authStatusMsg");
+  if (!email || !sbClient) return;
+  if (brand) localStorage.setItem("d2c_pending_brand", brand);
 
-  if (sessions.length === 1 && sessions[0].messages.length === 0) {
-    try {
-      const r = await fetch("/api/mentor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "load_history", userId: email })
-      });
-      if (r.ok) {
-        const d = await r.json();
-        if (Array.isArray(d.history) && d.history.length) {
-          sessions[0].messages = d.history.map((row) => ({ role: row.role, text: row.message }));
-          const firstU = sessions[0].messages.find((m) => m.role === "user");
-          sessions[0].title = (firstU?.text || "Saved Session").slice(0, 42);
-          saveSessions();
-        }
-      }
-    } catch (_) {}
-  }
-
-  renderAuth();
-  renderStage();
-  renderSessions();
-  renderChat();
+  statusEl.textContent = "Sending magic login link...";
+  statusEl.classList.remove("hidden");
+  const { error } = await sbClient.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: window.location.origin,
+      data: brand ? { brand_name: brand } : undefined
+    }
+  });
+  statusEl.textContent = error
+    ? `Error: ${error.message}`
+    : `Magic link sent to ${email}! Check your inbox and click it to sign in.`;
 });
 
 const chatInput = document.getElementById("chatInput");
@@ -804,3 +901,4 @@ calcEcon();
 renderAuth();
 renderSessions();
 renderChat();
+initSupabaseAuth();
