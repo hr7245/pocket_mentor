@@ -42,7 +42,17 @@ const SOURCES = [
   { title: "In Depth - First Round RSS", url: "https://feeds.megaphone.fm/in-depth", isRss: true },
   { title: "Y Combinator Startup Podcast RSS", url: "https://feeds.transistor.fm/y-combinator", isRss: true },
   { title: "20VC RSS", url: "https://thetwentyminutevc.libsyn.com/rss", isRss: true },
-  { title: "Building in India - Blume RSS", url: "https://feeds.transistor.fm/blume-podcast", isRss: true }
+  { title: "Building in India - Blume RSS", url: "https://feeds.transistor.fm/blume-podcast", isRss: true },
+
+  // Economics, Startup Law & Fundraising Resources
+  { title: "Beyond the Raise: VC in 2027 (StartupBOS)", url: "https://www.startupbos.org/post/beyond-the-raise-what-founders-need-to-know-about-venture-capital-in-2027" },
+  { title: "India Startup Law & Policy Guidebook (Khaitan & Co)", url: "https://www.khaitanco.com/sites/default/files/2025-11/India%20Startup%20Law%20&%20Policy%20Guidebook.pdf" },
+  { title: "Startup Legal Playbook v3 (iTechLaw)", url: "https://www.itechlaw.org/wp-content/uploads/2025/05/Startup-Legal-Playbook-v3.pdf" },
+  { title: "McKinsey on Investing Issue 12", url: "https://www.mckinsey.com/~/media/mckinsey/industries/private%20equity%20and%20principal%20investors/our%20insights/mckinsey%20on%20investing%20issue%2012/mckinsey-on-investing-issue-12.pdf" },
+  { title: "Fundraising Playbook (Saurav Nanda)", url: "https://sauravnanda.com/resources/fundraising-playbook.pdf" },
+  { title: "Startup Funding Book (UCSD)", url: "https://innovation.ucsd.edu/startup/startup-toolkit/Startup-Funding-Book.pdf" },
+  { title: "Macroeconomics Revision Handbook (DSE)", url: "https://divineschoolofeconomics.com/resources/macroeconomics-revision-handbook/dse-macroeconomics-revision-handbook-2027.pdf" },
+  { title: "Microeconomics 7th Ed (Perloff)", url: "https://unitimesofficial.wordpress.com/wp-content/uploads/2021/03/microeconomics-seventh-edition-by-jeffrey-m.-perloff.pdf" }
 ];
 
 const stripHtml = (html) =>
