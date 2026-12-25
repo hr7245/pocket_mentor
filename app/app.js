@@ -191,6 +191,7 @@ const userKey = (suffix) => `${currentUser ? currentUser.id : "guest"}_${suffix}
 
 let currentCat = CATEGORIES[0];
 let currentStage = 0;
+let currentMode = "chat";
 let completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
 let sessions = [];
 let activeSessionId = null;
@@ -623,6 +624,28 @@ const CATEGORY_CHIPS = {
   ]
 };
 
+const MODE_PLACEHOLDERS = {
+  chat: "Ask anything about your startup, pricing, GTM, or attach a file...",
+  audit_pricing: "Share your MRP, COGS, shipping, RTO %, or click Ask to audit your Toolkit numbers...",
+  roast_deck: "Attach your pitch deck PDF or paste your pitch/landing page copy for a 100-point VC roast...",
+  write_asset: "What should I write? (e.g., low-MOQ supplier email, influencer DM, WhatsApp COD bot)..."
+};
+
+const MODE_QUICK_PROMPTS = {
+  audit_pricing: "Audit my current unit economics, pricing, and RTO risk using my Business Profile and Toolkit numbers.",
+  roast_deck: "Roast my pitch deck/attached file against VC criteria and score it out of 100.",
+  write_asset: "Write a ready-to-send supplier low-MOQ negotiation email and a nano-influencer seeding DM for my brand."
+};
+
+function setActionMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll(".mode-tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+  });
+  const input = document.getElementById("chatInput");
+  if (input) input.placeholder = MODE_PLACEHOLDERS[mode] || MODE_PLACEHOLDERS.chat;
+}
+
 function renderStarterChips() {
   const box = document.getElementById("starterChips");
   if (!box) return;
@@ -884,6 +907,8 @@ async function sendQuestion(q) {
         sessionId: session.id,
         brandName: currentUser?.brand || "Founder",
         businessContext: getBizProfile(),
+        actionMode: currentMode,
+        econPreset: getEconValues(),
         history: session.messages.slice(-7, -1),
         attachments: attachedNow
       })
@@ -1079,13 +1104,20 @@ chatInput.addEventListener("keydown", (e) => {
   }
 });
 
+document.getElementById("modeTabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".mode-tab");
+  if (!btn) return;
+  setActionMode(btn.dataset.mode);
+});
+
 document.getElementById("chatForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = chatInput.value.trim();
-  if (!q && !pendingAttachments.length) return;
+  const fallbackPrompt = MODE_QUICK_PROMPTS[currentMode];
+  if (!q && !pendingAttachments.length && !fallbackPrompt) return;
   chatInput.value = "";
   chatInput.style.height = "36px";
-  sendQuestion(q || "Review my attached file(s) and give me your honest critique.");
+  sendQuestion(q || (pendingAttachments.length ? "Review my attached file(s) and give me your honest critique." : fallbackPrompt));
 });
 
 document.getElementById("starterChips").addEventListener("click", (e) => {

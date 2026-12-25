@@ -500,8 +500,37 @@ select:focus, input:focus, textarea:focus {
 .composer-dock {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding-top: 0.5rem;
+  gap: 0.45rem;
+  padding-top: 0.45rem;
+}
+
+.mode-bar {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mode-bar::-webkit-scrollbar { display: none; }
+.mode-tab {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.34rem 0.68rem;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-tab:hover { color: var(--ink); border-color: var(--ink); }
+.mode-tab.active {
+  background: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
 }
 
 .starter-chips {

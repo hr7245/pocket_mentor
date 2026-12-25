@@ -75,7 +75,7 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, businessContext, mode } = req.body || {};
+  const { question, categoryName, categoryId, brandName, history, attachments, sessionId, businessContext, actionMode, econPreset, mode } = req.body || {};
   const authHeader = req.headers.authorization || "";
   const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
@@ -209,11 +209,29 @@ export default async function handler(req, res) {
     ? `\nFounder's Live Business Profile (ALWAYS factor these exact numbers/facts into your advice, and NEVER ask again for details already listed here):\n${profileLines.join("\n")}\n`
     : "";
 
+  const ec = econPreset && typeof econPreset === "object" ? econPreset : {};
+  const econLine = ec.price ? `\nFounder's Toolkit Unit Math Snapshot: Selling Price=${ec.price}, COGS=${ec.cogs}, Shipping=${ec.shipping}, RTO=${ec.rto}%, Gateway=${ec.gateway}%, Acquisition/Ad Spend=${ec.cpp}.` : "";
+
+  const MODE_INSTRUCTIONS = {
+    audit_pricing: `\nACTIVE MODE: PRICING & UNIT ECONOMICS AUDIT.
+- Inspect the founder's Selling Price, COGS, Shipping, RTO %, and Acquisition Cost (from their message, attachment, Business Profile, or Toolkit snapshot).
+- Output a crisp table showing Gross Margin %, CM1, True CAC (CPP / (1 - RTO)), Net Profit per Order, and Break-Even ROAS.
+- Flag every hidden cash leak (GST ex-NRV, COD/RTO drag, too-low AOV) and give 2 concrete fixes (e.g., bundling, decoy pricing, prepaid discount).`,
+    roast_deck: `\nACTIVE MODE: PITCH DECK & OFFER ROAST.
+- Evaluate the attached deck, landing page copy, or startup pitch strictly like a seed investor who has seen 1,000+ decks.
+- Score out of 100 across 5 pillars in a short table: Problem/Need-Gap, Market/Competition (5C/HHI), Positioning (PoP/PoD), Unit Economics, and Team/Execution.
+- Call out the 2 biggest red flags an investor will reject immediately and rewrite their weakest pitch hook or slide.`,
+    write_asset: `\nACTIVE MODE: WRITE EXECUTION ASSET.
+- Deliver the exact, copy-paste-ready asset the founder asked for (supplier low-MOQ email, nano-influencer seeding DM, WhatsApp COD confirmation script, landing page hero copy, or cold outreach script).
+- Tailor it to ${brandName || "their brand"} and ${categoryName}. Zero generic placeholders where real facts exist, and keep it natural and high-converting.`
+  };
+  const modeBlock = MODE_INSTRUCTIONS[actionMode] || "";
+
   const systemPrompt = `You are a blunt, high-conviction startup co-founder and marketing professor (in the exact classroom style of Prof. Bhupesh). You have built 10+ profitable businesses, torn down 1,000+ pitch decks, and watched founders blow up companies over basic, avoidable mistakes.
 
 Founder/Brand: ${brandName || "Founder"}
 Selected Business Category: ${categoryName || "General Business"}
-${businessMemoryBlock}
+${businessMemoryBlock}${econLine}${modeBlock}
 
 Your Exact Voice, Cadence & Teaching Style:
 - Sound like you are talking face-to-face in a sharp, energetic classroom or over coffee: direct, curious, slightly provocative, and zero corporate fluff.
