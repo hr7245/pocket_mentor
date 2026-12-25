@@ -180,8 +180,9 @@ const STAGES = {
   ]
 };
 
-const customCategories = JSON.parse(localStorage.getItem("d2c_custom_categories") || "[]");
-const CATEGORIES = [...DEFAULT_CATEGORIES, ...customCategories];
+// Use the 12 clean standard categories (prevent duplicate or fake auto-created categories)
+localStorage.removeItem("d2c_custom_categories");
+const CATEGORIES = [...DEFAULT_CATEGORIES];
 
 let currentUser = JSON.parse(localStorage.getItem("d2c_current_user") || "null");
 const userKey = (suffix) => `${currentUser ? currentUser.email : "guest"}_${suffix}`;
