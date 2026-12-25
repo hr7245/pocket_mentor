@@ -8,12 +8,32 @@ create table profiles (
   email text,
   brand_name text,
   category_id text default 'beauty_skincare',
+  completed_stages jsonb default '{}'::jsonb,
+  econ_preset jsonb default '{}'::jsonb,
   created_at timestamp with time zone default timezone('utc'::text, now())
 );
 alter table profiles enable row level security;
 create policy "Users can view own profile" on profiles for select using (auth.uid() = id);
 create policy "Users can insert own profile" on profiles for insert with check (auth.uid() = id);
 create policy "Users can update own profile" on profiles for update using (auth.uid() = id);
+
+-- 1b. Multi-Session Metadata (syncs session titles & categories across devices)
+create table if not exists chat_sessions (
+  id text primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  title text not null default 'New Conversation',
+  category_id text default 'beauty_skincare',
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+alter table chat_sessions enable row level security;
+drop policy if exists "Users can view own sessions" on chat_sessions;
+create policy "Users can view own sessions" on chat_sessions for select using (auth.uid() = user_id);
+drop policy if exists "Users can insert own sessions" on chat_sessions;
+create policy "Users can insert own sessions" on chat_sessions for insert with check (auth.uid() = user_id);
+drop policy if exists "Users can update own sessions" on chat_sessions;
+create policy "Users can update own sessions" on chat_sessions for update using (auth.uid() = user_id);
+drop policy if exists "Users can delete own sessions" on chat_sessions;
+create policy "Users can delete own sessions" on chat_sessions for delete using (auth.uid() = user_id);
 
 -- 2. Persistent Chat History (secured by RLS: only the signed-in owner can read/write)
 drop table if exists chat_history cascade;

@@ -86,6 +86,93 @@ export default async function handler(req, res) {
     });
   }
 
+  if (mode === "load_state" && accessToken && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+    try {
+      const userHeaders = {
+        apikey: process.env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`
+      };
+      const [profRes, sessRes, histRes] = await Promise.all([
+        fetchWithTimeout(`${process.env.SUPABASE_URL}/rest/v1/profiles?select=*&limit=1`, { headers: userHeaders }, 3000),
+        fetchWithTimeout(`${process.env.SUPABASE_URL}/rest/v1/chat_sessions?order=updated_at.desc&limit=40`, { headers: userHeaders }, 3000),
+        fetchWithTimeout(`${process.env.SUPABASE_URL}/rest/v1/chat_history?order=id.asc&limit=120`, { headers: userHeaders }, 3000)
+      ]);
+      const profiles = await profRes.json();
+      const sessions = await sessRes.json();
+      const history = await histRes.json();
+      return res.status(200).json({
+        profile: Array.isArray(profiles) ? profiles[0] || null : null,
+        sessions: Array.isArray(sessions) ? sessions : [],
+        history: Array.isArray(history) ? history : []
+      });
+    } catch (_) {
+      return res.status(200).json({ profile: null, sessions: [], history: [] });
+    }
+  }
+
+  if (mode === "sync_state" && accessToken && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+    const verifiedUser = await verifySupabaseUser(accessToken);
+    if (!verifiedUser) return res.status(401).json({ error: "Unauthorized" });
+    const userHeaders = {
+      "Content-Type": "application/json",
+      apikey: process.env.SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      Prefer: "resolution=merge-duplicates"
+    };
+    const { profile, session, deleteSessionId } = req.body || {};
+    const tasks = [];
+    if (profile) {
+      tasks.push(
+        fetchWithTimeout(
+          `${process.env.SUPABASE_URL}/rest/v1/profiles`,
+          {
+            method: "POST",
+            headers: userHeaders,
+            body: JSON.stringify({ id: verifiedUser.id, email: verifiedUser.email, ...profile })
+          },
+          2500
+        )
+      );
+    }
+    if (session?.id) {
+      tasks.push(
+        fetchWithTimeout(
+          `${process.env.SUPABASE_URL}/rest/v1/chat_sessions`,
+          {
+            method: "POST",
+            headers: userHeaders,
+            body: JSON.stringify({
+              id: session.id,
+              user_id: verifiedUser.id,
+              title: session.title || "New Conversation",
+              category_id: session.categoryId || "beauty_skincare",
+              updated_at: new Date(session.updatedAt || Date.now()).toISOString()
+            })
+          },
+          2500
+        )
+      );
+    }
+    if (deleteSessionId) {
+      tasks.push(
+        fetchWithTimeout(
+          `${process.env.SUPABASE_URL}/rest/v1/chat_sessions?id=eq.${encodeURIComponent(deleteSessionId)}`,
+          { method: "DELETE", headers: userHeaders },
+          2500
+        )
+      );
+      tasks.push(
+        fetchWithTimeout(
+          `${process.env.SUPABASE_URL}/rest/v1/chat_history?session_id=eq.${encodeURIComponent(deleteSessionId)}`,
+          { method: "DELETE", headers: userHeaders },
+          2500
+        )
+      );
+    }
+    await Promise.allSettled(tasks);
+    return res.status(200).json({ ok: true });
+  }
+
   if (mode === "load_history" && accessToken && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
     try {
       const r = await fetchWithTimeout(

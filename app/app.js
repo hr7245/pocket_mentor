@@ -238,6 +238,43 @@ async function applyAuthSession(session) {
   renderChat();
 }
 
+let econSyncTimer = null;
+
+function getEconValues() {
+  return {
+    price: document.getElementById("price").value,
+    cogs: document.getElementById("cogs").value,
+    shipping: document.getElementById("shipping").value,
+    rto: document.getElementById("rto").value,
+    gateway: document.getElementById("gateway").value,
+    cpp: document.getElementById("cpp").value
+  };
+}
+
+function applyEconValues(econ) {
+  if (!econ || typeof econ !== "object") return;
+  ["price", "cogs", "shipping", "rto", "gateway", "cpp"].forEach((k) => {
+    if (econ[k] !== undefined && econ[k] !== null) {
+      document.getElementById(k).value = econ[k];
+    }
+  });
+  calcEcon();
+}
+
+async function pushSyncState(payload) {
+  if (!sbSession?.access_token) return;
+  try {
+    await fetch("/api/mentor", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sbSession.access_token}`
+      },
+      body: JSON.stringify({ mode: "sync_state", ...payload })
+    });
+  } catch (_) {}
+}
+
 async function syncHistoryFromSupabase() {
   if (!sbSession?.access_token) return;
   try {
@@ -247,36 +284,56 @@ async function syncHistoryFromSupabase() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${sbSession.access_token}`
       },
-      body: JSON.stringify({ mode: "load_history" })
+      body: JSON.stringify({ mode: "load_state" })
     });
     if (!r.ok) return;
     const d = await r.json();
-    if (!Array.isArray(d.history) || !d.history.length) return;
 
-    const grouped = new Map();
-    for (const row of d.history) {
-      const sid = row.session_id || "default";
-      if (!grouped.has(sid)) {
-        grouped.set(sid, {
-          id: sid,
-          title: "Saved Session",
-          categoryId: row.category_id || currentCat.id,
-          updatedAt: new Date(row.created_at || Date.now()).getTime(),
-          messages: []
-        });
+    if (d.profile) {
+      if (d.profile.completed_stages && typeof d.profile.completed_stages === "object") {
+        completed = d.profile.completed_stages;
+        localStorage.setItem(userKey("completed"), JSON.stringify(completed));
       }
-      const s = grouped.get(sid);
-      s.messages.push({ role: row.role, text: row.message });
-      if (row.role === "user" && s.title === "Saved Session") {
-        s.title = row.message.slice(0, 42) + (row.message.length > 42 ? "..." : "");
+      if (d.profile.econ_preset && Object.keys(d.profile.econ_preset).length) {
+        localStorage.setItem(userKey("econ"), JSON.stringify(d.profile.econ_preset));
+        applyEconValues(d.profile.econ_preset);
+      }
+      if (d.profile.category_id) {
+        setCategory(d.profile.category_id, false);
       }
     }
-    const remoteSessions = [...grouped.values()].reverse();
-    if (remoteSessions.length) {
-      sessions = remoteSessions;
+
+    const msgBySession = new Map();
+    for (const row of Array.isArray(d.history) ? d.history : []) {
+      const sid = row.session_id || "default";
+      if (!msgBySession.has(sid)) msgBySession.set(sid, []);
+      msgBySession.get(sid).push({ role: row.role, text: row.message });
+    }
+
+    if (Array.isArray(d.sessions) && d.sessions.length) {
+      sessions = d.sessions.map((s) => ({
+        id: s.id,
+        title: s.title || "Saved Session",
+        categoryId: s.category_id || currentCat.id,
+        updatedAt: new Date(s.updated_at || Date.now()).getTime(),
+        messages: msgBySession.get(s.id) || []
+      }));
       activeSessionId = sessions[0].id;
       const cat = CATEGORIES.find((c) => c.id === sessions[0].categoryId);
       if (cat) setCategory(cat.id, false);
+      saveSessions();
+    } else if (msgBySession.size) {
+      sessions = [...msgBySession.entries()].map(([sid, msgs]) => {
+        const firstU = msgs.find((m) => m.role === "user");
+        return {
+          id: sid,
+          title: (firstU?.text || "Saved Session").slice(0, 42),
+          categoryId: currentCat.id,
+          updatedAt: Date.now(),
+          messages: msgs
+        };
+      }).reverse();
+      activeSessionId = sessions[0].id;
       saveSessions();
     }
   } catch (_) {}
@@ -502,6 +559,7 @@ function renderStage() {
     div.querySelector("input").addEventListener("change", (e) => {
       completed[key] = e.target.checked;
       localStorage.setItem(userKey("completed"), JSON.stringify(completed));
+      pushSyncState({ profile: { completed_stages: completed } });
       renderStage();
     });
     list.appendChild(div);
@@ -743,6 +801,7 @@ async function sendQuestion(q) {
   session.messages.push({ role: "mentor", text: reply, isHtml });
   session.updatedAt = Date.now();
   saveSessions();
+  pushSyncState({ session });
   renderChat();
 }
 
@@ -766,6 +825,7 @@ document.getElementById("sessionList").addEventListener("click", (e) => {
     }
     if (activeSessionId === delId) activeSessionId = sessions[0].id;
     saveSessions();
+    pushSyncState({ deleteSessionId: delId });
     renderSessions();
     renderChat();
     return;
@@ -821,7 +881,15 @@ document.getElementById("stageTabs").addEventListener("click", (e) => {
   renderStage();
 });
 
-document.getElementById("econForm").addEventListener("input", calcEcon);
+document.getElementById("econForm").addEventListener("input", () => {
+  calcEcon();
+  const econ = getEconValues();
+  localStorage.setItem(userKey("econ"), JSON.stringify(econ));
+  clearTimeout(econSyncTimer);
+  econSyncTimer = setTimeout(() => {
+    pushSyncState({ profile: { econ_preset: econ, category_id: currentCat.id } });
+  }, 600);
+});
 document.getElementById("toolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.remove("hidden"));
 document.getElementById("closeToolkitBtn").addEventListener("click", () => document.getElementById("toolkitDrawer").classList.add("hidden"));
 document.getElementById("authBtn").addEventListener("click", () => {
