@@ -229,6 +229,7 @@ async function applyAuthSession(session) {
     loadLocalBizProfile();
     loadSessions();
     await syncHistoryFromSupabase();
+    pushSyncState({ profile: { brand_name: currentUser.brand, category_id: currentCat.id } });
   } else {
     currentUser = null;
     completed = JSON.parse(localStorage.getItem(userKey("completed")) || "{}");
@@ -1028,23 +1029,66 @@ document.getElementById("downloadChatBtn").addEventListener("click", () => {
 });
 
 document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+async function extractPdfText(file) {
+  if (!window.pdfjsLib) return "";
+  try {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const buf = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+    const pages = [];
+    const maxPages = Math.min(pdf.numPages, 25);
+    for (let i = 1; i <= maxPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      const text = tc.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
+      if (text) pages.push(`[Slide/Page ${i}] ${text}`);
+    }
+    return pages.join("\n");
+  } catch (_) {
+    return "";
+  }
+}
+
 document.getElementById("fileInput").addEventListener("change", async (e) => {
-  const maxBytes = 3 * 1024 * 1024; // 3 MB raw (~4 MB base64, safely under Vercel 4.5 MB limit)
+  const maxBinaryBytes = 2.5 * 1024 * 1024;
   for (const file of e.target.files) {
-    if (file.size > maxBytes) {
-      const box = document.getElementById("attachmentPreview");
-      box.classList.remove("hidden");
-      box.innerHTML = `<span class="att-chip" style="border-color:var(--accent-red);color:var(--accent-red);">⚠ ${escapeHtml(file.name)} is ${(file.size / 1048576).toFixed(1)} MB (max 3 MB). Compress PDF or attach screenshots.</span>`;
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (isPdf) {
+      const extracted = await extractPdfText(file);
+      if (extracted.length > 40) {
+        pendingAttachments.push({ name: file.name, type: "text/plain", text: extracted });
+        continue;
+      }
+      if (file.size <= maxBinaryBytes) {
+        const base64 = await new Promise((res) => {
+          const reader = new FileReader();
+          reader.onload = () => res(reader.result.split(",")[1]);
+          reader.readAsDataURL(file);
+        });
+        pendingAttachments.push({ name: file.name, type: "application/pdf", base64 });
+      } else {
+        const box = document.getElementById("attachmentPreview");
+        box.classList.remove("hidden");
+        box.innerHTML = `<span class="att-chip" style="border-color:var(--accent-red);color:var(--accent-red);">⚠ ${escapeHtml(file.name)} is a scanned PDF over 2.5 MB. Export with selectable text or attach slide screenshots.</span>`;
+      }
       continue;
     }
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (file.type.startsWith("image/") || isPdf) {
+
+    if (file.size > maxBinaryBytes) {
+      const box = document.getElementById("attachmentPreview");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="att-chip" style="border-color:var(--accent-red);color:var(--accent-red);">⚠ ${escapeHtml(file.name)} is ${(file.size / 1048576).toFixed(1)} MB (max 2.5 MB).</span>`;
+      continue;
+    }
+
+    if (file.type.startsWith("image/")) {
       const base64 = await new Promise((res) => {
         const reader = new FileReader();
         reader.onload = () => res(reader.result.split(",")[1]);
         reader.readAsDataURL(file);
       });
-      pendingAttachments.push({ name: file.name, type: isPdf ? "application/pdf" : file.type, base64 });
+      pendingAttachments.push({ name: file.name, type: file.type, base64 });
     } else {
       const text = await file.text();
       pendingAttachments.push({ name: file.name, type: file.type || "text/plain", text });
