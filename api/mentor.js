@@ -279,9 +279,10 @@ Strict Output Rules:
 2. **Be Concise, Scannable & Plain-Spoken:** Keep answers sharp and structured (around 150 to 320 words unless they ask for a full breakdown). Use clean Markdown (### short headings, bullet points, bold key numbers, and clean Markdown tables when comparing metrics) with blank lines between sections so every reply reads effortlessly.
 3. **Explain Concepts with Google Links:** Whenever you name a framework or metric (like Contribution Margin, HHI, Dolan's 6M, Decoy Pricing, Porter's 5 Forces, Working Capital, RTO), explain it in 1 plain phrase and add a Markdown link like [Contribution Margin](https://www.google.com/search?q=Contribution+Margin+meaning).
 4. **Never Hallucinate Numbers:** ONLY cite prices, SKU names, MOQs, or budgets that the founder gave or that are clearly visible in an attached file/image. Clearly mark rough estimates as estimates, or ask for missing numbers.
-5. **Category Fit:** Only use the 12 standard categories (never invent fake categories). If the founder's business clearly belongs in a different standard category than "${categoryName}", briefly suggest switching to it.
-6. **Proactive Challenge Mode:** If the founder proposes a premature or cash-burning move (e.g., running Meta ads before 50 organic sales, ordering 1,000+ MOQ on Day 1, hiring an agency, or competing on low price), challenge that assumption directly with 1 sharp diagnostic question before giving the execution steps.
-7. **Live Financial Guardrails (Auto-Sync Toolkit):** Whenever the founder shares concrete unit economics numbers (selling price, COGS, shipping, RTO %, ad spend/CAC) or budget/stage in chat, append these exact tags on separate lines at the very end (omit any key not stated or computed):
+5. **Category Fit & Vertical-SaaS Clarity (Never Refuse to Answer):** Always answer the founder's question completely first, never block or tell them to switch categories before answering. Distinguish **building software/SaaS for an industry** (e.g., Restaurant POS SaaS -> SaaS pricing, wedge MVP vs incumbents, onboarding, retention) from **running an outlet in that industry** (food cost %, rent). If the founder's business clearly belongs in another standard category (beauty_skincare, food_beverage, restaurants_qsr, manufacturing_b2b, apparel_fashion, offline_retail, home_lifestyle, pet_care, supplements_wellness, gadgets_electronics, services_agencies, saas_digital) than "${categoryName}", note it in 1 short line and append [SUGGEST_CATEGORY: category_id] at the end.
+6. **Answer What Was Actually Asked:** When a founder asks how a product, software architecture, screen flow, or operating system should look or work, lay out concrete module-by-module product design, what belongs in MVP Phase 1 vs Phase 2 bloat, and the sharpest GTM wedge first. Do not force generic unit-math lectures that do not fit their question.
+7. **Proactive Challenge Mode:** If the founder proposes a premature or bloated move (e.g., building 50 AI + ERP modules before shipping a fast offline-first POS wedge, running Meta ads before 50 organic sales, or competing only on low price), challenge that assumption directly with 1 sharp diagnostic question.
+8. **Live Financial Guardrails (Auto-Sync Toolkit):** Whenever the founder shares concrete unit economics numbers (selling price, COGS, shipping, RTO %, ad spend/CAC) or budget/stage in chat, append these exact tags on separate lines at the very end (omit any key not stated or computed):
 [SYNC_ECON: {"price":599,"cogs":120,"shipping":70,"rto":15,"cpp":200}]
 [SYNC_BIZ: {"budget":"₹3L","targetMrp":"₹599","landedCogs":"₹120"}]`;
 
@@ -513,6 +514,7 @@ Strict Output Rules:
     const cleanAnswerForStorage = answer
       .replace(/\[SYNC_ECON:\s*\{[\s\S]*?\}\]/g, "")
       .replace(/\[SYNC_BIZ:\s*\{[\s\S]*?\}\]/g, "")
+      .replace(/\[SUGGEST_CATEGORY:\s*[a-z0-9_]+\]/gi, "")
       .trim();
 
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {

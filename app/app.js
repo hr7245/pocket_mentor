@@ -911,46 +911,72 @@ function renderChat() {
 window.switchCategoryFromChat = (catId) => {
   const found = CATEGORIES.find((c) => c.id === catId);
   if (!found) return;
-  currentCat = found;
-  document.getElementById("categorySelect").value = catId;
-  if (document.getElementById("drawerCategorySelect")) {
-    document.getElementById("drawerCategorySelect").value = catId;
-  }
-  renderCategory();
-  calcEcon();
+  setCategory(catId, true);
+  pushSyncState({ profile: { category_id: catId } });
   const session = getActiveSession();
   session.messages.push({
     role: "mentor",
     isHtml: true,
-    text: `<p>Switched to <strong>${escapeHtml(found.name)}</strong> (target margin ${found.margin[0]}% to ${found.margin[1]}%). Fire away with your question!</p>`
+    text: `<p>Switched to <strong>${escapeHtml(found.name)}</strong> (target margin ${found.margin[0]}% to ${found.margin[1]}%). Future replies and Toolkit benchmarks will use this category.</p>`
   });
   saveSessions();
+  pushSyncState({ session });
   renderChat();
 };
 
 const CATEGORY_KEYWORDS = {
   beauty_skincare: ["serum", "cream", "skincare", "face wash", "shampoo", "soap", "cosmetic", "sunscreen", "moisturizer"],
-  food_beverage: ["snack", "coffee", "tea", "chocolate", "beverage", "sauce", "cookie", "protein bar"],
-  restaurants_qsr: ["restaurant", "cafe", "qsr", "cloud kitchen", "dine in", "dosa", "biryani", "menu", "covers"],
+  food_beverage: ["packaged snack", "coffee", "tea", "chocolate", "beverage", "sauce", "cookie", "protein bar", "fssai"],
+  restaurants_qsr: ["restaurant", "cafe", "qsr", "cloud kitchen", "dine in", "dosa", "biryani", "covers", "kitchen display", "kot"],
   manufacturing_b2b: ["factory", "manufacturing", "plant", "machinery", "b2b supplier", "wholesale unit", "contract manufacturer"],
   apparel_fashion: ["t-shirt", "hoodie", "jeans", "dress", "apparel", "clothing", "fashion", "boutique", "footwear", "sneaker"],
   offline_retail: ["offline store", "kirana", "showroom", "retail shop", "mall store"],
   home_lifestyle: ["kitchenware", "candle", "cookware", "mug", "decor", "furniture", "organizer"],
-  pet_care: ["dog", "cat", "pet food", "pet treat", "kibble", "grooming"],
+  pet_care: ["dog", "cat", "puppy", "kitten", "pet food", "pet treat", "kibble", "pet grooming", "pet supplies"],
   supplements_wellness: ["protein", "superyou", "supplement", "whey", "vitamin", "gummy", "creatine", "collagen", "probiotic"],
   gadgets_electronics: ["charger", "earbud", "smartwatch", "gadget", "electronic", "speaker"],
   services_agencies: ["agency", "salon", "clinic", "consulting", "coaching"],
-  saas_digital: ["saas", "software", "mobile app", "web app", "subscription tool"]
+  saas_digital: ["saas", "software", "pos", "operating system", "platform", "billing software", "mobile app", "web app", "subscription tool", "dashboard", "erp", "crm", "ai layer", "cloud management"]
 };
 
+function matchesWholePhrase(text, phrase) {
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+}
+
 function detectCategoryMismatch(query, selectedCatId) {
-  const ql = query.toLowerCase();
+  const q = (query || "").trim();
+  if (!q) return null;
+
+  const scores = {};
   for (const [catId, words] of Object.entries(CATEGORY_KEYWORDS)) {
-    if (catId !== selectedCatId && words.some((w) => ql.includes(w))) {
-      return CATEGORIES.find((c) => c.id === catId);
+    scores[catId] = words.reduce((acc, w) => acc + (matchesWholePhrase(q, w) ? 1 : 0), 0);
+  }
+
+  // Building software/POS/platform for a vertical (e.g., Restaurant POS SaaS) is B2B SaaS, not operating the end-customer outlet
+  if (/\b(build|create|software|saas|pos|operating system|platform|app)\b/i.test(q) && scores.saas_digital >= 2) {
+    scores.saas_digital += 3;
+  }
+
+  const selectedScore = scores[selectedCatId] || 0;
+  let bestCatId = selectedCatId;
+  let bestScore = selectedScore;
+
+  for (const [catId, score] of Object.entries(scores)) {
+    if (score > bestScore) {
+      bestScore = score;
+      bestCatId = catId;
     }
   }
-  return null;
+
+  if (bestCatId === selectedCatId || bestScore === 0) return null;
+
+  const wordCount = q.split(/\s+/).length;
+  const strongOverride = bestScore >= 2 && bestScore > selectedScore;
+  const shortQueryClearMismatch = wordCount <= 25 && selectedScore === 0 && bestScore >= 1;
+
+  if (!strongOverride && !shortQueryClearMismatch) return null;
+  return CATEGORIES.find((c) => c.id === bestCatId) || null;
 }
 
 function renderAttachments() {
@@ -995,14 +1021,7 @@ async function sendQuestion(q) {
   renderSessions();
   renderChat();
 
-  const mismatch = detectCategoryMismatch(q, currentCat.id);
-  if (mismatch) {
-    const msg = `<p>Wait, you are asking about <strong>${escapeHtml(mismatch.name)}</strong>, while <strong>${escapeHtml(currentCat.name)}</strong> is selected. Margin and channel math are totally different.</p><button class="switch-cat-btn" onclick="switchCategoryFromChat('${mismatch.id}')">Switch to ${escapeHtml(mismatch.name)}</button>`;
-    session.messages.push({ role: "mentor", isHtml: true, text: msg });
-    saveSessions();
-    renderChat();
-    return;
-  }
+  const localMismatch = detectCategoryMismatch(q, currentCat.id);
 
   const sendBtn = document.getElementById("sendBtn");
   sendBtn.disabled = true;
@@ -1074,8 +1093,20 @@ async function sendQuestion(q) {
         } catch (_) {}
       }
 
+      let aiSuggestedCat = null;
+      const catTagMatch = reply.match(/\[SUGGEST_CATEGORY:\s*([a-z0-9_]+)\s*\]/i);
+      if (catTagMatch) {
+        reply = reply.replace(catTagMatch[0], "").trim();
+        const foundCat = CATEGORIES.find((c) => c.id === catTagMatch[1].toLowerCase());
+        if (foundCat && foundCat.id !== currentCat.id) aiSuggestedCat = foundCat;
+      }
+
+      const suggestedCat = aiSuggestedCat || localMismatch;
       if (syncBadges.length) {
-        extraHtml = `<div class="sync-pill">✓ Auto-synced to Toolkit (${escapeHtml(syncBadges.join(" · "))})</div>`;
+        extraHtml += `<div class="sync-pill">✓ Auto-synced to Toolkit (${escapeHtml(syncBadges.join(" · "))})</div>`;
+      }
+      if (suggestedCat) {
+        extraHtml += `<div class="cat-suggest-row"><button class="switch-cat-btn" onclick="switchCategoryFromChat('${suggestedCat.id}')">Switch category to ${escapeHtml(suggestedCat.name)} →</button></div>`;
       }
     } else if (data?.error) {
       apiErrorDetail = data.error;
